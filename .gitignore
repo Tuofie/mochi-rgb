@@ -18,3 +18,4 @@ tools/streamdock_*.py
 tools/vx_res/
 vendor/NVpower_wrapper.dll
 vendor/Nvidia.bin
+native/bin/
