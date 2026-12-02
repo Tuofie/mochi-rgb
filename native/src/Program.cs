@@ -1,19 +1,18 @@
-// Mochi RGB, native: one Windows program (tray icon, lighting engine, Hypershift, local API) built from
-// C# that Windows itself ships, so it needs nothing installed. Being ported from the Python service step by step.
+// Mochi RGB, native: one Windows program built from the C# that Windows itself ships, so it needs nothing
+// installed. Every part of the app is an IModule (found automatically) that registers its own API routes.
 //
-//   MochiRGB.exe              run (tray icon)
-//   MochiRGB.exe --selftest   check packet layouts and Hypershift logic, no hardware touched
-//   MochiRGB.exe --list       list every HID device (read-only)
+//   MochiRGB.exe                       run (tray icon, window on demand)
+//   MochiRGB.exe --selftest            every [SelfTest] check, no hardware touched
+//   MochiRGB.exe --list                every HID device (read-only)
+//   options: --port N (default 47900)  --data DIR (default .\data)  --no-lights (never talk to devices)
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Threading;
-using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Mochi RGB")]
@@ -22,27 +21,18 @@ using System.Windows.Forms;
 
 namespace Mochi
 {
-    public class Settings
-    {
-        public string Effect = "Static", Color = "#00FF66";
-        public int Brightness = 100;
-        public double Speed = 1.0;
-        public HypershiftConfig Hypershift = new HypershiftConfig();
-    }
-
     public static class App
     {
-        public const string Version = "3.0.0-preview";
-        // shortcut: the Python service still owns 47900; the native one moves there when the port is complete.
-        public const int Port = 47910;
-        public static readonly string Data = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mochi RGB");
-        static readonly string SettingsFile = Path.Combine(Data, "native-settings.json");
+        public const string Version = "3.0.0";
+        public static int Port = 47900;
+        public static string Here = AppDomain.CurrentDomain.BaseDirectory;
+        public static string Data = Path.Combine(Here, "data");
+        /// <summary>--no-lights: the app runs, but no module may send anything to a device.</summary>
+        public static bool NoLights;
+        public static string[] Args = new string[0];
+        public static readonly ManualResetEvent Stopping = new ManualResetEvent(false);
         static readonly object logLock = new object();
-        public static Settings S = new Settings();
-        public static Engine Engine;
-        public static Hypershift Hyper;
-        static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+        static SynchronizationContext ui;
 
         public static void Log(string msg)
         {
@@ -51,31 +41,30 @@ namespace Mochi
                 try
                 {
                     Directory.CreateDirectory(Data);
-                    File.AppendAllText(Path.Combine(Data, "native.log"),
-                                       DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + msg + Environment.NewLine);
+                    var file = Path.Combine(Data, "service.log");
+                    if (File.Exists(file) && new FileInfo(file).Length > 2000000) File.Copy(file, file + ".1", true);
+                    if (File.Exists(file + ".1") && new FileInfo(file).Length > 2000000) File.WriteAllText(file, "");
+                    File.AppendAllText(file, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + msg + Environment.NewLine);
                 }
                 catch (IOException) { }
             }
         }
 
-        static void Load()
+        /// <summary>Quit cleanly from any thread (tray, window, API).</summary>
+        public static void Quit(string why)
         {
-            try { if (File.Exists(SettingsFile)) S = Json.Deserialize<Settings>(File.ReadAllText(SettingsFile)) ?? S; }
-            catch (Exception e) { Log("settings unreadable, using defaults: " + e.Message); }
-            if (S.Hypershift == null) S.Hypershift = new HypershiftConfig();
+            Log("quit requested: " + why);
+            Stopping.Set();
+            if (ui != null) ui.Post(_ => Application.ExitThread(), null);
         }
 
-        public static void Save()
-        {
-            Directory.CreateDirectory(Data);
-            var tmp = SettingsFile + ".tmp";               // write-then-swap: a crash never leaves half a file
-            File.WriteAllText(tmp, Json.Serialize(S));
-            if (File.Exists(SettingsFile)) File.Replace(tmp, SettingsFile, null); else File.Move(tmp, SettingsFile);
-        }
+        /// <summary>Run on the UI thread (windows, tray, hooks).</summary>
+        public static void OnUi(Action a) { if (ui != null) ui.Post(_ => a(), null); else a(); }
 
-        public static void ApplyLook()
+        static string Arg(string name)
         {
-            Engine.Look = new Look { Effect = S.Effect, Color = Rgb.Parse(S.Color), Brightness = S.Brightness, Speed = S.Speed };
+            int i = Array.IndexOf(Args, name);
+            return i >= 0 && i + 1 < Args.Length ? Args[i + 1] : null;
         }
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool AttachConsole(int pid);
@@ -83,75 +72,104 @@ namespace Mochi
         [STAThread]
         static int Main(string[] args)
         {
+            Args = args;
+            if (Arg("--port") != null) Port = int.Parse(Arg("--port"));
+            if (Arg("--data") != null) Data = Path.GetFullPath(Arg("--data"));
+            NoLights = args.Contains("--no-lights");
             if (args.Contains("--selftest") || args.Contains("--list")) AttachConsole(-1);   // print to the caller's console
-            if (args.Contains("--selftest")) return Tests.Run();
+            if (args.Contains("--selftest")) return SelfTests();
             if (args.Contains("--list"))
             {
                 foreach (var i in Hid.Enumerate().OrderBy(i => i.Vid).ThenBy(i => i.Pid)) Console.WriteLine(i);
                 return 0;
             }
+            if (Arg("--action") != null) return Remote(Arg("--action"));
             bool first;
-            using (new Mutex(true, "Global\\MochiRGB.Native", out first))
+            using (new Mutex(true, "Global\\MochiRGB.Native." + Port, out first))
             {
-                if (!first) return 0;                  // already running: one Mochi only
-                Load();
-                Log("Mochi RGB " + Version + " starting");
-                Engine = new Engine(Log);
-                ApplyLook();
-                if (!args.Contains("--no-lights")) Engine.Start();
-                Hyper = new Hypershift(S.Hypershift, Log);
-                var server = new Server(Port, Log);
-                server.Start();
+                if (!first) { Remote("open"); return 0; }             // already running: show its window instead
                 Application.EnableVisualStyles();
-                using (var tray = Tray())
+                Application.SetCompatibleTextRenderingDefault(false);
+                SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                ui = SynchronizationContext.Current;
+                Store.Load();
+                Log(string.Format("service starting (native) pid={0} version={1} root={2} port={3}",
+                                  System.Diagnostics.Process.GetCurrentProcess().Id, Version, Here, Port));
+                var server = new Server(Port);
+                try { server.Start(); }
+                catch (HttpListenerException e) { Log("cannot listen on port " + Port + ": " + e.Message); return 1; }
+                try
                 {
+                    Modules.StartAll();
                     Application.Run();
-                    tray.Visible = false;
                 }
-                Hyper.Dispose();
-                server.Stop();
-                Engine.Stop();
-                Log("Mochi RGB stopped (quit from the tray)");
+                catch (Exception e) { Log("service crashed:\n" + e); throw; }
+                finally
+                {
+                    Stopping.Set();
+                    Modules.StopAll();
+                    server.Stop();
+                    Log("service stopped");
+                }
             }
             return 0;
         }
 
-        static NotifyIcon Tray()
+        /// <summary>MochiRGB.exe --action next-headset: ask the running app (Stream Dock buttons, shortcuts).</summary>
+        static int Remote(string action)
         {
-            var ico = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "mochi.ico");
-            var tray = new NotifyIcon
+            try
             {
-                Icon = File.Exists(ico) ? new Icon(ico) : SystemIcons.Application,
-                Text = "Mochi RGB", Visible = true, ContextMenuStrip = new ContextMenuStrip(),
-            };
-            var menu = tray.ContextMenuStrip.Items;
-            foreach (var fx in Look.Effects)
-            {
-                var name = fx;
-                menu.Add(name, null, (s, e) => { S.Effect = name; ApplyLook(); Save(); });
+                var req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + Port + "/api/action");
+                req.Method = "POST"; req.ContentType = "application/json"; req.Headers["X-Mochi"] = "1"; req.Timeout = 5000;
+                var body = Encoding.UTF8.GetBytes(Store.Json.Serialize(new Dictionary<string, object> { { "action", action } }));
+                using (var s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+                using (req.GetResponse()) { }
+                return 0;
             }
-            menu.Add(new ToolStripSeparator());
-            menu.Add("Quit Mochi RGB", null, (s, e) => Application.ExitThread());
-            return tray;
+            catch (WebException) { return 1; }
+        }
+
+        static int SelfTests()
+        {
+            foreach (var t in Modules.SelfTests())
+            {
+                try { t.Invoke(null, null); }
+                catch (Exception e) { Check.That(false, t.DeclaringType.Name + "." + t.Name + " crashed: " + (e.InnerException ?? e).Message); }
+            }
+            Console.WriteLine(Check.Failed == 0 ? "all checks passed" : Check.Failed + " failed");
+            return Check.Failed == 0 ? 0 : 1;
         }
     }
 
-    /// <summary>The local API (this PC only). Changes need the X-Mochi header, which websites can't send.</summary>
+    /// <summary>The local API and the window's pages, for this PC only. Changes need the X-Mochi header,
+    /// which websites can't send without a preflight that is never allowed.</summary>
     public class Server
     {
-        readonly HttpListener http = new HttpListener();
-        readonly Action<string> log;
-        static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
-
-        public Server(int port, Action<string> log)
+        HttpListener http = new HttpListener();
+        readonly int port;
+        static readonly Dictionary<string, string> Types = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            this.log = log;
-            http.Prefixes.Add("http://localhost:" + port + "/");
-        }
+            { ".html", "text/html; charset=utf-8" }, { ".js", "text/javascript; charset=utf-8" }, { ".css", "text/css; charset=utf-8" },
+            { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".jpeg", "image/jpeg" }, { ".gif", "image/gif" },
+            { ".webp", "image/webp" }, { ".svg", "image/svg+xml" }, { ".ico", "image/x-icon" }, { ".json", "application/json" },
+            { ".webmanifest", "application/manifest+json" }, { ".mp4", "video/mp4" }, { ".webm", "video/webm" },
+        };
+
+        public Server(int port) { this.port = port; }
 
         public void Start()
         {
-            http.Start();
+            http.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            http.Prefixes.Add("http://localhost:" + port + "/");
+            try { http.Start(); }
+            catch (HttpListenerException)
+            {
+                // Without administrator rights Windows only lets a program listen on "localhost".
+                http = new HttpListener();
+                http.Prefixes.Add("http://localhost:" + port + "/");
+                http.Start();
+            }
             new Thread(() =>
             {
                 while (http.IsListening)
@@ -165,89 +183,104 @@ namespace Mochi
 
         public void Stop() { try { http.Stop(); } catch (Exception) { } }
 
-        void Send(HttpListenerContext ctx, int status, object body)
+        public static void SendJson(HttpListenerContext ctx, int status, object body)
         {
-            var bytes = Encoding.UTF8.GetBytes(Json.Serialize(body));
-            ctx.Response.StatusCode = status;
-            ctx.Response.ContentType = "application/json";
-            ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
-            ctx.Response.Close();
+            Send(ctx, status, "application/json", Encoding.UTF8.GetBytes(Store.Json.Serialize(body)), null);
+        }
+
+        public static void Send(HttpListenerContext ctx, int status, string type, byte[] bytes, Dictionary<string, string> headers)
+        {
+            try
+            {
+                ctx.Response.StatusCode = status;
+                ctx.Response.ContentType = type;
+                ctx.Response.Headers["Cache-Control"] = "no-store";
+                if (headers != null) foreach (var h in headers) ctx.Response.Headers[h.Key] = h.Value;
+                ctx.Response.ContentLength64 = bytes.Length;
+                ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                ctx.Response.Close();
+            }
+            catch (Exception) { }          // the window went away mid-answer
         }
 
         void Handle(HttpListenerContext ctx)
         {
+            var req = ctx.Request;
+            var path = req.Url.AbsolutePath;
             try
             {
-                var req = ctx.Request;
                 var host = (req.Headers["Host"] ?? "").Split(':')[0];
-                if (host != "localhost" && host != "127.0.0.1") { Send(ctx, 403, new { error = "forbidden" }); return; }
-                if (req.HttpMethod == "POST" && req.Headers["X-Mochi"] != "1") { Send(ctx, 403, new { error = "forbidden" }); return; }
-                var body = new Dictionary<string, object>();
+                if (host != "localhost" && host != "127.0.0.1") { SendJson(ctx, 403, new { error = "forbidden" }); return; }
+                if (req.HttpMethod == "POST" && req.Headers["X-Mochi"] != "1") { SendJson(ctx, 403, new { error = "forbidden" }); return; }
+                var handler = Api.Find(req.HttpMethod, path);
+                if (handler == null && req.HttpMethod == "GET" && !path.StartsWith("/api/")) { StaticFile(ctx, path); return; }
+                if (handler == null) { SendJson(ctx, 404, new { error = "unknown endpoint " + path }); return; }
+                var r = new Request { Method = req.HttpMethod, Path = path, Query = req.QueryString, Headers = req.Headers, Context = ctx };
                 if (req.HttpMethod == "POST")
                 {
-                    if (req.ContentLength64 > 65536) { Send(ctx, 413, new { error = "too large" }); return; }
-                    using (var r = new StreamReader(req.InputStream, Encoding.UTF8))
-                        body = Json.Deserialize<Dictionary<string, object>>(r.ReadToEnd()) ?? body;
-                }
-                Send(ctx, 200, Route(req.HttpMethod, req.Url.AbsolutePath, body));
-            }
-            catch (ArgumentException e) { Send(ctx, 400, new { error = e.Message }); }
-            catch (FormatException e) { Send(ctx, 400, new { error = e.Message }); }
-            catch (Exception e) { log("api: " + e); Send(ctx, 500, new { error = e.Message }); }
-        }
-
-        object Route(string method, string path, Dictionary<string, object> b)
-        {
-            var s = App.S;
-            switch (method + " " + path)
-            {
-                case "GET /api/health":
-                    return new { ok = true, version = App.Version, pid = System.Diagnostics.Process.GetCurrentProcess().Id };
-                case "GET /api/devices":
-                    return App.Engine.Lights.Select(l => new
+                    if (req.ContentLength64 > 200 * 1024 * 1024) { SendJson(ctx, 413, new { error = "The request is too large" }); return; }
+                    using (var ms = new MemoryStream()) { req.InputStream.CopyTo(ms); r.Raw = ms.ToArray(); }
+                    var type = req.ContentType ?? "";
+                    if (r.Raw.Length > 0 && (type.Contains("json") || type == ""))
                     {
-                        name = l.Name, kind = l.Kind, leds = l.Leds,
-                        zones = l.Zones.Select(z => new { name = z.Name, start = z.Start, count = z.Count }),
-                    });
-                case "GET /api/look":
-                    return new { effect = s.Effect, color = s.Color, brightness = s.Brightness, speed = s.Speed, effects = Look.Effects };
-                case "POST /api/look":
-                    if (b.ContainsKey("effect"))
-                    {
-                        var fx = Convert.ToString(b["effect"]);
-                        if (!Look.Effects.Contains(fx)) throw new ArgumentException("unknown effect " + fx);
-                        s.Effect = fx;
+                        try { r.Body = Store.Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(r.Raw)) ?? r.Body; }
+                        catch (Exception) { if (type.Contains("json")) throw new BadRequest("The request isn't valid JSON"); }
                     }
-                    if (b.ContainsKey("color")) s.Color = Rgb.Parse(Convert.ToString(b["color"])).ToString();
-                    if (b.ContainsKey("brightness")) s.Brightness = Math.Max(0, Math.Min(100, Convert.ToInt32(b["brightness"])));
-                    if (b.ContainsKey("speed")) s.Speed = Math.Max(0.1, Math.Min(5, Convert.ToDouble(b["speed"])));
-                    App.ApplyLook();
-                    App.Save();
-                    return Route("GET", "/api/look", null);
-                case "GET /api/hypershift":
-                    return s.Hypershift;
-                case "POST /api/hypershift":
-                    var cfg = Json.ConvertToType<HypershiftConfig>(b);
-                    var buttons = new[] { "Right", "Middle", "Back", "Forward" };
-                    if (!buttons.Contains(cfg.ShiftButton))       // never Left: you'd lose your main click
-                        throw new ArgumentException("the shift button must be Right, Middle, Back or Forward");
-                    foreach (var a in (cfg.Normal ?? new Dictionary<string, string>()).Values
-                                      .Concat((cfg.Shifted ?? new Dictionary<string, string>()).Values))
-                        Validate(a);
-                    s.Hypershift = cfg;
-                    App.Hyper.Logic.Config = cfg;
-                    App.Save();
-                    return cfg;
-                default:
-                    throw new ArgumentException("unknown endpoint " + path);
+                }
+                var result = handler(r);
+                if (result == Reply.Handled) return;
+                var reply = result as Reply;
+                if (reply != null) Send(ctx, reply.Status, reply.ContentType, reply.Bytes, reply.Headers);
+                else SendJson(ctx, 200, result ?? new { ok = true });
+            }
+            catch (BadRequest e) { SendJson(ctx, 400, new { error = e.Message }); }
+            catch (Exception e)
+            {
+                var inner = e is TargetInvocationException && e.InnerException != null ? e.InnerException : e;
+                App.Log(path + ": " + inner);
+                SendJson(ctx, 500, new { error = inner.Message });
             }
         }
 
-        static void Validate(string action)
+        /// <summary>The window's pages: ui\ and assets\ next to the program, nothing outside them.</summary>
+        static void StaticFile(HttpListenerContext ctx, string path)
         {
-            if (string.IsNullOrEmpty(action) || action == "none" || action.StartsWith("text:") || action.StartsWith("run:")) return;
-            if (action.StartsWith("keys:") || action.StartsWith("media:")) { Actions.ParseKeys(action.Substring(action.IndexOf(':') + 1)); return; }
-            throw new ArgumentException("unknown action " + action);
+            if (path == "/" || path == "") path = "/index.html";
+            var rel = Uri.UnescapeDataString(path).TrimStart('/').Replace('/', '\\');
+            string root = rel.StartsWith("assets\\") ? App.Here : Path.Combine(App.Here, "ui");
+            var full = Path.GetFullPath(Path.Combine(root, rel));
+            if (!full.StartsWith(Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+            {
+                SendJson(ctx, 404, new { error = "not found" });
+                return;
+            }
+            string type;
+            Send(ctx, 200, Types.TryGetValue(Path.GetExtension(full), out type) ? type : "application/octet-stream",
+                 File.ReadAllBytes(full), null);
+        }
+    }
+
+    public static class CoreTests
+    {
+        [SelfTest]
+        public static void Routes()
+        {
+            Api.Get("/api/selftest", r => "x");
+            Api.Prefix("GET", "/selftest/", r => "y");
+            Check.That(Api.Find("GET", "/api/selftest") != null && Api.Find("POST", "/api/selftest") == null
+                       && Api.Find("GET", "/selftest/a.png") != null, "API: exact and prefix routes");
+            Api.State("selftest", () => 5);
+            Api.State("broken", () => { throw new InvalidOperationException("x"); });
+            var st = Api.BuildState();
+            Check.That(J.Int(st["selftest"]) == 5 && !st.ContainsKey("broken"), "API: one broken state part doesn't break /api/state");
+        }
+
+        [SelfTest]
+        public static void JsonHelpers()
+        {
+            var o = Store.Json.Deserialize<Dictionary<string, object>>("{\"a\":1,\"b\":[1,2],\"c\":{\"d\":true},\"e\":1.5}");
+            Check.That(J.Int(o["a"]) == 1 && J.List(o["b"]).Count == 2 && J.Bool(J.Obj(o["c"])["d"]) && J.Num(o["e"]) == 1.5
+                       && J.List("str").Count == 0, "JSON helpers read Python settings values");
         }
     }
 }

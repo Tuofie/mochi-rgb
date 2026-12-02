@@ -22,7 +22,10 @@ namespace Mochi
         }
     }
 
-    public static class Hid
+    /// <summary>Where a device sits in Windows' device tree (hid_win.route in the Python app).</summary>
+    public class RouteInfo { public string Bus = "usb"; public bool BuiltIn; public int Hubs; }
+
+    public static partial class Hid
     {
         [StructLayout(LayoutKind.Sequential)]
         struct InterfaceData { public int Size; public Guid Class; public int Flags; public IntPtr Reserved; }

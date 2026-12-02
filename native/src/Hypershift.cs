@@ -103,6 +103,7 @@ namespace Mochi
             switch (kind)
             {
                 case "none": return;
+                case "mochi": Api.RunAction(arg, new Request()); return;
                 case "run": Process.Start(new ProcessStartInfo(arg) { UseShellExecute = true }); return;
                 case "keys":
                 case "media":
@@ -141,8 +142,32 @@ namespace Mochi
             Logic = new HypershiftLogic(config);
             this.log = log;
             proc = OnMouse;
-            hook = SetWindowsHookEx(14, proc, GetModuleHandle(null), 0);     // WH_MOUSE_LL
+            hook = SetWindowsHookEx(14, proc, GetModuleHandle(null), 0);     // WH_MOUSE_LL (needs the UI thread's message loop)
             if (hook == IntPtr.Zero) log("Hypershift: Windows refused the mouse hook");
+        }
+
+        public static readonly string[] ShiftButtons = { "Right", "Middle", "Back", "Forward" };   // never Left
+        public static readonly string[] Buttons = { "Left", "Right", "Middle", "Back", "Forward", "WheelUp", "WheelDown" };
+
+        public static void Validate(HypershiftConfig cfg)
+        {
+            if (!ShiftButtons.Contains(cfg.ShiftButton))
+                throw new BadRequest("The Hypershift button must be Right, Middle, Back or Forward (Left is your main click).");
+            foreach (var layer in new[] { cfg.Normal, cfg.Shifted })
+                foreach (var kv in layer ?? new Dictionary<string, string>())
+                {
+                    if (!Buttons.Contains(kv.Key)) throw new BadRequest("Unknown mouse button " + kv.Key);
+                    var a = kv.Value ?? "";
+                    if (a == "" || a == "none" || a.StartsWith("text:") || a.StartsWith("run:")) continue;
+                    if (a.StartsWith("keys:") || a.StartsWith("media:"))
+                    {
+                        try { Actions.ParseKeys(a.Substring(a.IndexOf(':') + 1)); }
+                        catch (FormatException e) { throw new BadRequest(e.Message); }
+                        continue;
+                    }
+                    if (a.StartsWith("mochi:")) continue;          // a Mochi action (next-headset, mic-mute...)
+                    throw new BadRequest("Unknown action " + a);
+                }
         }
 
         static string Button(int msg, uint data, out bool down)
