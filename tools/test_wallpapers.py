@@ -1,5 +1,8 @@
+from http.client import HTTPConnection
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
+from threading import Thread
 import unittest
 from unittest.mock import patch
 
@@ -12,6 +15,28 @@ BLACK = {"lab": [5, 0, 0], "w": 0.6}
 
 def pic(name, *colours):
     return {"path": name, "orientation": "landscape", "avg": [0.1, 0.1, 0.1], "pal": list(colours)}
+
+
+class WallpaperServerTests(unittest.TestCase):
+    def test_full_size_images_are_not_cached_by_the_browser(self):
+        with TemporaryDirectory() as folder:
+            picture = Path(folder) / "wallpaper.png"
+            image_bytes = b"sample wallpaper"
+            picture.write_bytes(image_bytes)
+            with wallpapers._server([picture]) as server:
+                thread = Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                connection = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                try:
+                    connection.request("GET", "/img?i=0")
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.getheader("Cache-Control"), "no-store")
+                    self.assertEqual(response.read(), image_bytes)
+                finally:
+                    connection.close()
+                    server.shutdown()
+                    thread.join()
 
 
 class PaletteMatchTests(unittest.TestCase):
