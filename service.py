@@ -39,7 +39,7 @@ import wallpapers  # noqa: E402
 
 # --port N: a second copy for testing (with --ui-only it touches no device)
 PORT = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 47900
-VERSION = "2.5.4"
+VERSION = "2.5.5"
 # DNS-rebinding guard: a web page can only reach this service under one of these names.
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 STOP = threading.Event()         # set while Mochi RGB quits: every device loop finishes its frame and stops
@@ -1550,6 +1550,8 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(n) if n else b""
         if SHUTDOWN_REQUESTED.is_set() and url.path != "/api/quit":
             return self._send(503, {"error": "Mochi RGB is stopping"})
+        if url.path == "/api/quit":     # who asked: the window and tray send different User-Agents than Setup
+            log(f"quit requested by {self.headers.get('User-Agent') or 'an unnamed program'}")
         try:
             if url.path == "/api/upload":
                 name = os.path.basename(urllib.parse.unquote(self.headers.get("X-Filename", "upload.bin")))
@@ -2795,6 +2797,9 @@ def main():
         threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True).start()
         try:
             run_service()
+        except BaseException:       # pythonw has no console: without this a crash looks like a normal quit
+            log("service crashed:\n" + traceback.format_exc())
+            raise
         finally:
             SHUTDOWN_REQUESTED.set()
             STOP.set()
@@ -2967,6 +2972,8 @@ def rescan(logitech_too=True):
     if any(name not in have for name, _ch in drv.CorsairLightingNode.MODELS.values()):
         _join(lambda: [adapters.CorsairNodeAdapter(n) for n in drv.CorsairLightingNode.find() if n.name not in have],
               "Corsair fans")
+    if not any(isinstance(getattr(d, "n", None), drv.Nollie8) for d in S.devices):
+        _join(lambda: [adapters.CorsairNodeAdapter(n) for n in drv.Nollie8.find() if n.name not in have], "Nollie")
     if "gpu" not in kinds:
         def gpu():
             import pny_gpu

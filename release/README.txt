@@ -32,7 +32,8 @@ WHAT IT CAN LIGHT UP
 Built in:
   - ASUS motherboards with Aura lighting (on-board LEDs and ARGB headers)
   - Logitech G keyboards, mice and headsets that use G HUB's lighting (per-key on keyboards)
-  - Razer Basilisk V3, Razer Mouse Bungee V3 Chroma
+  - Razer Basilisk V3, Razer Mouse Bungee V3 Chroma, Razer Huntsman Mini (new, untested)
+  - Nollie8 / Nollie8 Plus / Prism 8 fan and strip controllers (new, untested)
   - SteelSeries Arctis 5 (both versions)
   - HyperX QuadCast S
   - Corsair DDR5 RGB memory (Vengeance / Dominator)  *needs PawnIO, see below

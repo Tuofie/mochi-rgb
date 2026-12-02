@@ -148,15 +148,19 @@ class AuraAdapter(Adapter):
 class RazerAdapter(Adapter):
     """Razer extended matrix: custom frame (0x0F/0x03) then 'custom' effect."""
     fps = 25
-    COLS = {"Razer Basilisk V3": 11, "Razer Mouse Bungee V3 Chroma": 8}
+    COLS = {"Razer Basilisk V3": 11, "Razer Mouse Bungee V3 Chroma": 8, "Razer Huntsman Mini": 15}
+    ROWS = {"Razer Huntsman Mini": 5}
 
     def __init__(self, razer):
         self.r = razer
         self.name = razer.name
-        self.kind = "mouse" if "Basilisk" in razer.name else "accessory"
-        self.leds = self.COLS.get(razer.name, 8)
+        self.kind = "mouse" if "Basilisk" in razer.name else "keyboard" if "Huntsman" in razer.name else "accessory"
+        self.cols, self.rows = self.COLS.get(razer.name, 8), self.ROWS.get(razer.name, 1)
+        self.leds = self.cols * self.rows
         if "Basilisk" in razer.name:
             self.zones = [("Scroll wheel", 0, 1), ("Logo", 1, 1), ("Underglow", 2, self.leds - 2)]
+        elif self.kind == "keyboard":
+            self.zones = [("Keys", 0, self.leds)]
         else:
             half = self.leds // 2
             self.zones = [("Left side", 0, half), ("Right side", half, self.leds - half)]
@@ -230,10 +234,11 @@ class RazerAdapter(Adapter):
         self._native = spec
 
     def frame(self, colors):
-        n = self.leds
-        data = bytes([0, 0, 0, 0, n - 1]) + b"".join(bytes(c) for c in colors[:n])
+        n = self.cols
         with self.lock:
-            self.r._send(self.dev, 0x0F, 0x03, n * 3 + 5, data)
+            for row in range(self.rows):          # one custom-frame report per matrix row
+                data = bytes([0, 0, row, 0, n - 1]) + b"".join(bytes(c) for c in colors[row * n:(row + 1) * n])
+                self.r._send(self.dev, 0x0F, 0x03, n * 3 + 5, data)
             self.r._send(self.dev, 0x0F, 0x02, 0x0C, bytes([0, 0, 0x08]))
 
     def close(self):
@@ -654,12 +659,13 @@ class GpuAdapter(Adapter):
 
 
 class CorsairNodeAdapter(Adapter):
-    """A Corsair fan / strip hub (devices.CorsairLightingNode): one zone per channel."""
+    """A fan / strip hub (devices.CorsairLightingNode or devices.Nollie8): one zone per channel."""
     fps = 20
     keepalive = 2        # the hub goes back to its own rainbow when it hears nothing for a while
 
     def __init__(self, node):
         self.n, self.name, self.kind = node, node.name, "fans"
+        self.fps = getattr(node, "fps", self.fps)
         per = node.PER_CHANNEL
         self.leds = per * node.channels
         self.zones = [(f"Channel {i + 1}", i * per, per) for i in range(node.channels)]
@@ -681,7 +687,7 @@ class CorsairNodeAdapter(Adapter):
             self.dev.close()
         except Exception:  # noqa: BLE001
             pass
-        again = next((n for n in devices.CorsairLightingNode.find() if n.name == self.name), None)
+        again = next((n for n in type(self.n).find() if n.name == self.name), None)
         if not again:
             raise OSError(f"{self.name}: not connected")
         self.n.info = again.info
@@ -754,6 +760,7 @@ def discover(log=print):
     attempt("HyperX", lambda: [QuadCastAdapter(q) for q in devices.QuadCast.find()])
     attempt("SteelSeries", lambda: [ZoneAdapter(a, "SteelSeries Arctis 5", "headset") for a in devices.Arctis5.find()])
     attempt("Corsair fans", lambda: [CorsairNodeAdapter(n) for n in devices.CorsairLightingNode.find()])
+    attempt("Nollie", lambda: [CorsairNodeAdapter(n) for n in devices.Nollie8.find()])
 
     def logi():
         import logitech

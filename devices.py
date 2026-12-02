@@ -92,6 +92,8 @@ class Razer:
     MODELS = {
         0x0099: ("Razer Basilisk V3", 3, 0x0C, 0x01, False),
         0x0F1D: ("Razer Mouse Bungee V3 Chroma", 0, 0x01, 0x02, True),
+        # shortcut: from OpenRGB's Razer table (5x15 matrix), not yet tried on a real Huntsman Mini.
+        0x0257: ("Razer Huntsman Mini", 0, 0x01, 0x06, True),
     }
     TRANSACTION = 0x1F
 
@@ -333,9 +335,50 @@ class CorsairLightingNode:
         self._send(dev, self.COMMIT, 0xFF)
 
 
+class Nollie8:
+    """Nollie 8-channel ARGB fan / strip controller (OpenRGB's NollieController): per channel, 21 LEDs per
+    65-byte packet in green-red-blue order, packet number = part + channel * 6, then 0xFF latches the frame.
+    It has no effects or memory of its own in this mode, so nothing is ever saved to the controller.
+    shortcut: written from the protocol, not yet tried on a real Nollie8 (none on the build PC)."""
+    # (vendor, product): (name, HID interface or None for any)
+    MODELS = {(0x16D5, 0x2A08): ("Nollie8", 2), (0x16D5, 0x1F01): ("Nollie8", None),
+              (0x16D2, 0x1F01): ("Nollie8", None), (0x16D5, 0x2C08): ("Prism 8", 2),
+              (0x3A59, 0x92A8): ("Nollie8 Plus", 2)}
+    channels = 8
+    # The controller can't tell how many lights are plugged in (up to 126 a channel); 63 covers three
+    # typical fans and keeps a frame to 25 small packets.
+    PER_CHANNEL = 63
+    fps = 15
+
+    def __init__(self, info, name):
+        self.info, self.name = info, name
+
+    @classmethod
+    def find(cls):
+        out = []
+        for (vid, pid), (name, iface) in cls.MODELS.items():
+            infos = [i for i in enumerate_hid(vid, pid) if i.out_len >= 65 and iface in (None, i.interface)]
+            if infos:
+                out.append(cls(infos[0], name))
+        return out
+
+    def set_channel(self, dev, channel, colors):
+        for part in range(0, len(colors), 21):
+            buf = bytearray(65)
+            buf[1] = part // 21 + channel * 6
+            for i, (r, g, b) in enumerate(colors[part:part + 21]):
+                buf[2 + 3 * i:5 + 3 * i] = bytes((int(g), int(r), int(b)))
+            if not dev.write(bytes(buf)):
+                raise OSError(f"{self.name}: write failed (not connected)")
+
+    def commit(self, dev):
+        if not dev.write(bytes([0x00, 0xFF])):
+            raise OSError(f"{self.name}: write failed (not connected)")
+
+
 def find_all():
     found = []
-    for driver in (AsusAura, Razer, QuadCast, Arctis5, CorsairLightingNode):
+    for driver in (AsusAura, Razer, QuadCast, Arctis5, CorsairLightingNode, Nollie8):
         try:
             found.extend(driver.find())
         except OSError:
