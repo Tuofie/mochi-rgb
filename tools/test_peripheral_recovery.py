@@ -328,6 +328,28 @@ class G715ReconnectTests(unittest.TestCase):
                 dev.reconnect()
 
 
+class GpuReconnectTests(unittest.TestCase):
+    """2 Dec: after the NVIDIA driver update the GPU lights stayed 'Not connected' until Mochi restarted."""
+
+    def test_reconnect_reloads_the_nvidia_handles_and_resends_every_led(self):
+        import adapters
+        import pny_gpu
+        from types import SimpleNamespace
+        unloaded = []
+        old = SimpleNamespace(name="PNY RTX 4070 Ti", w=SimpleNamespace(Nvpower_Unload=lambda: unloaded.append(1)))
+        dev = adapters.GpuAdapter(old)
+        dev.sent = [(0, 255, 0)] * 3
+        fresh = SimpleNamespace(name="PNY RTX 4070 Ti")
+        with patch.object(pny_gpu.PnyGpu, "find", return_value=[fresh]):
+            dev.reconnect()
+        self.assertEqual(unloaded, [1])
+        self.assertIs(dev.g, fresh)
+        self.assertEqual(dev.sent, [None] * 3)          # next frame rewrites all three LEDs
+        with patch.object(pny_gpu.PnyGpu, "find", return_value=[]):
+            with self.assertRaisesRegex(OSError, "not reachable yet"):
+                dev.reconnect()
+
+
 class HeadsetSoundPresetTests(unittest.TestCase):
     """Headsets get listening presets (Bass boost, Footsteps / FPS...) through the same per-device filter."""
 

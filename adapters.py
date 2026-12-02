@@ -640,6 +640,18 @@ class GpuAdapter(Adapter):
                 self.sent[i] = c
         self.last = time.time()
 
+    def reconnect(self):
+        """A driver update or GPU reset leaves NVIDIA's old handles dead: reload them, like a fresh start."""
+        import pny_gpu
+        try:
+            self.g.w.Nvpower_Unload()
+        except Exception:  # noqa: BLE001 - already gone
+            pass
+        again = pny_gpu.PnyGpu.find()
+        if not again:
+            raise OSError(f"{self.name}: not reachable yet (graphics driver still restarting)")
+        self.g, self.sent = again[0], [None] * 3
+
 
 class CorsairNodeAdapter(Adapter):
     """A Corsair fan / strip hub (devices.CorsairLightingNode): one zone per channel."""
