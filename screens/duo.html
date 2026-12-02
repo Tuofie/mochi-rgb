@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<!-- Two readings (NZXT CAM's Dual Infographic). ?a=cpu&b=gpu (any reading)  ?style=rings | base (big numbers, CAM's look) -->
+<style>
+  .pair { position: relative; display: flex; gap: 26px; }
+  .ring { width: 270px; height: 270px; }
+  .ring > div { text-align: center; }
+  .num { font-size: 108px; }
+  .num.long { font-size: 76px; }
+  .label { font-size: 22px; margin-top: 8px; }
+  .liq { position: absolute; bottom: 92px; left: 0; right: 0; text-align: center; font-size: 24px; color: rgba(255,255,255,.75); }
+  .liq b { color: var(--b); }
+  /* base: CAM's dual layout, two big readings side by side over the picture */
+  .base { position: relative; display: grid; grid-template-columns: 1fr 2px 1fr; align-items: center; width: 560px; margin-top: 40px; }
+  .base .r { text-align: center; }
+  .base .num { font-size: 150px; font-weight: 700; letter-spacing: -3px; }
+  .base .num.long { font-size: 104px; }
+  .base .lab { font-size: 34px; font-weight: 700; margin-top: 8px; color: var(--txt, #fff); }
+  .base .bar { height: 210px; background: linear-gradient(transparent, rgba(255,255,255,.8), transparent); }
+  .base .u { color: inherit; }
+</style></head><body>
+<div class="stage"><div class="bg"></div><div id="slot"></div></div>
+<script src="common.js"></script>
+<script>
+  const pick = (k, d) => (Mochi.METRICS[Mochi.param(k, d)] ? Mochi.param(k, d) : d);
+  const a = pick("a", "cpu"), b = pick("b", "gpu"), style = Mochi.param("style", "rings");
+  const long = (k) => (Mochi.metric(k).unit === "GHz" ? " long" : "");
+  if (style === "base") {
+    slot.outerHTML = `<div class="base cam"><div class="r"><div class="num outline${long(a)}" id="va">--</div><div class="lab outline">${Mochi.metric(a).label}</div></div>
+      <div class="bar"></div><div class="r"><div class="num outline${long(b)}" id="vb">--</div><div class="lab outline">${Mochi.metric(b).label}</div></div></div>`;
+  } else {
+    slot.outerHTML = `<div class="pair">
+      <div class="ring" id="r1"><div><div class="num outline${long(a)}" id="va">--</div><div class="label">${Mochi.metric(a).label}</div></div></div>
+      <div class="ring" id="r2"><div><div class="num outline${long(b)}" id="vb">--</div><div class="label">${Mochi.metric(b).label}</div></div></div>
+    </div>${a !== "liquid" && b !== "liquid" ? '<div class="liq">Liquid <b id="liq">--</b>°</div>' : ""}`;
+  }
+  Mochi.on(() => {
+    va.innerHTML = Mochi.html(a); vb.innerHTML = Mochi.html(b);
+    if (window.r1) { r1.style.setProperty("--p", (Mochi.frac(a) * 83.3).toFixed(1) + "%"); r2.style.setProperty("--p", (Mochi.frac(b) * 83.3).toFixed(1) + "%"); }
+    if (window.liq) liq.textContent = Mochi.text("liquid");
+  });
+</script></body></html>

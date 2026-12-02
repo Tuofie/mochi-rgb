@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mochi RGB</title>
+<link rel="icon" href="/assets/app_256.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<aside class="side glass">
+  <div class="brand"><img src="/assets/app_256.png" alt=""><div><b>Mochi</b> RGB<small>Lights · Cooling · Screen</small></div></div>
+  <nav aria-label="Pages">
+    <button data-page="lighting" class="active"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></i>Lighting</button>
+    <button data-page="devices"><i><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="9" rx="2"/><path d="M5.5 18.5h7M9 15v3.5"/><rect x="17.5" y="8" width="4" height="7" rx="2"/></svg></i>Devices</button>
+    <button data-page="sound"><i><svg viewBox="0 0 24 24"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/></svg></i>Sound</button>
+    <button data-page="screen"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><path d="M12 9.6v2.6l1.6 1"/></svg></i>Cooler screen</button>
+    <button data-page="cooling"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2c-.3-3 .4-6.4 3.4-6.6 2.2-.1 3.3 2 2.2 3.9-1 1.6-3.1 2.4-5.6 2.7zM13.8 12c3-.3 6.4.4 6.6 3.4.1 2.2-2 3.3-3.9 2.2-1.6-1-2.4-3.1-2.7-5.6zM12 13.8c.3 3-.4 6.4-3.4 6.6-2.2.1-3.3-2-2.2-3.9 1-1.6 3.1-2.4 5.6-2.7zM10.2 12c-3 .3-6.4-.4-6.6-3.4-.1-2.2 2-3.3 3.9-2.2 1.6 1 2.4 3.1 2.7 5.6z"/></svg></i>Cooling</button>
+    <button data-page="wallpaper"><i><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 15.5l-4.5-4.5-8.5 8.5"/></svg></i>Wallpaper</button>
+    <button data-page="diagnostics"><i><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M6 12h3l2-4 2 8 2-4h3"/></svg></i>Diagnostics</button>
+    <button data-page="settings"><i><svg viewBox="0 0 24 24"><path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></svg></i>Settings</button>
+  </nav>
+  <button id="powerBtn" class="powerbtn" title="Turn every light on or off"><span class="pdot"></span><b>Lights on</b></button>
+  <div class="side-temps">
+    <div><span>CPU</span><b id="tCpu">—</b></div>
+    <div><span>GPU</span><b id="tGpu">—</b></div>
+    <div><span>Liquid</span><b id="tLiq">—</b></div>
+  </div>
+</aside>
+
+<main>
+  <!-- LIGHTING -->
+  <section id="lighting" class="page active">
+    <header><h1>Lighting</h1><p>One look across your whole PC. Fine-tune any device or zone on the Devices page.</p></header>
+    <div class="preview-wrap glass"><canvas id="preview" height="46"></canvas></div>
+    <div class="grid two">
+      <div class="card glass">
+        <h3>Color</h3>
+        <div class="colors">
+          <div class="colorbox"><label class="swatch big"><input type="color" id="color"><span>Main</span></label>
+            <input class="hex" id="colorHex" maxlength="7" spellcheck="false" aria-label="Main color hex code"></div>
+          <div class="colorbox" id="color2wrap"><label class="swatch big"><input type="color" id="color2"><span>Second</span></label>
+            <input class="hex" id="color2Hex" maxlength="7" spellcheck="false" aria-label="Second color hex code"></div>
+        </div>
+        <div id="pastels" class="pastels"></div>
+      </div>
+      <div class="card glass">
+        <h3>Feel</h3>
+        <label class="slider">Desk devices <output id="brightOut"></output><input type="range" id="brightness" min="5" max="100"></label>
+        <label class="slider">Inside the case <output id="caseOut"></output><input type="range" id="caseBright" min="5" max="100"></label>
+        <label class="slider">Speed <output id="speedOut"></output><input type="range" id="speed" min="0.25" max="3" step="0.05"></label>
+        <label class="toggle"><input type="checkbox" id="matchWall"><span></span>Match desktop wallpapers to my color</label>
+      </div>
+    </div>
+    <div class="card glass"><h3>Effect</h3><p class="note" id="fxNote"></p><div id="effects" class="effects"></div></div>
+  </section>
+
+  <!-- DEVICES -->
+  <section id="devices" class="page">
+    <header><h1>Devices</h1><p>Every light, every zone, every LED. Settings here override the main look.</p></header>
+    <div class="devgrid">
+      <div id="devList" class="devlist"></div>
+      <div id="devDetail" class="devdetail"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN -->
+  <section id="sound" class="page" aria-labelledby="soundHeading">
+    <header><h1 id="soundHeading">Sound</h1><p>Every headset, speaker and mic Windows has, as soon as it's plugged in.</p></header>
+    <div class="sounddefaults">
+      <label class="card glass defpick"><span class="defico"><svg viewBox="0 0 24 24"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/></svg></span>
+        <span class="deftext"><small>Default headset &amp; speakers</small><select id="defOut"></select></span></label>
+      <label class="card glass defpick"><span class="defico"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></span>
+        <span class="deftext"><small>Default microphone</small><select id="defIn"></select></span></label>
+    </div>
+    <div class="card glass"><h3>Headsets &amp; speakers</h3><div id="soundOut" class="soundlist"></div></div>
+    <div class="card glass"><h3>Game sound</h3>
+      <p class="note">While one of these games runs, your default headset switches to its preset, then back to your own sound when the game closes.</p>
+      <div id="gameSound" class="gamesound"></div></div>
+    <div class="card glass"><h3>Microphones</h3><div id="soundIn" class="soundlist"></div>
+      <p class="note">Hear myself plays the mic through your default headset, so you hear exactly how you sound. The Logitech G733's own sidetone and equalizer are on its page in Devices.</p></div>
+  </section>
+
+  <section id="screen" class="page">
+    <header><h1>Cooler screen</h1><p>What your Kraken shows. Live screens stream like NZXT CAM does.</p></header>
+    <div class="card glass banner" id="krakenBanner">
+      <div><b id="krakenTitle">…</b><p id="krakenText"></p></div>
+      <button id="krakenBtn" class="primary"></button>
+    </div>
+    <div id="screenControls">
+      <div class="lcdgrid">
+        <div class="card glass lcdlive"><h3>On your cooler now</h3>
+          <div class="lcd"><img id="lcdImg" alt="Live view of the cooler screen"><span id="lcdNote">Live view appears while a live screen is showing</span></div>
+          <small class="note" id="lcdInfo"></small></div>
+        <!-- Laid out like NZXT CAM's LCD page: Display Mode, then that mode's settings -->
+        <div class="card glass displaycard">
+          <label class="modepick"><span>Display Mode</span>
+            <select id="modeSelect" aria-label="Display Mode"></select></label>
+          <p class="note" id="modeNote"></p>
+          <div id="modeOpts" class="dopts"></div>
+          <label class="slider">Global Brightness <output id="lcdOut"></output><input type="range" id="lcd" min="0" max="100"></label>
+        </div>
+      </div>
+      <details class="card glass savedscreens"><summary><h3>Your saved NZXT screens</h3></summary><p class="note">Saved in NZXT CAM. Click one to send it to the cooler.</p><div id="gifs" class="gallery"></div></details>
+    </div>
+  </section>
+
+  <!-- COOLING -->
+  <section id="cooling" class="page">
+    <header><h1>Cooling</h1><p>Live temperatures, pump and fans.</p></header>
+    <div class="grid three">
+      <div class="card glass gauge" id="gCpu"><div class="ring"><b>—</b><span>CPU °C</span></div><small>Intel i7 package</small></div>
+      <div class="card glass gauge" id="gGpu"><div class="ring"><b>—</b><span>GPU °C</span></div><small id="gpuFans"></small></div>
+      <div class="card glass gauge" id="gLiq"><div class="ring"><b>—</b><span>Liquid °C</span></div><small id="pumpDuty"></small></div>
+    </div>
+    <div class="card glass">
+      <h3>Fans &amp; pump</h3>
+      <p class="note">Speed readings come from controller ports and tachometers. Fans on a splitter or single-frame assembly can share one reading.</p>
+      <div id="spinners" class="spinners"></div>
+    </div>
+    <div class="grid three">
+      <div class="card glass"><h3>Pump</h3><div id="pumpPresets" class="seg"></div></div>
+      <div class="card glass"><h3>Case fans</h3><div id="fanPresets" class="seg"></div></div>
+      <div class="card glass"><h3>GPU fans</h3><div id="gpuFanPresets" class="seg"></div></div>
+    </div>
+    <p class="note">The cooler runs its pump at 100% at 60 °C whatever is chosen. GPU fans go back to Auto when Mochi RGB quits.</p>
+  </section>
+
+  <!-- WALLPAPER -->
+  <section id="wallpaper" class="page">
+    <header><h1>Wallpaper</h1><p>Each screen gets a picture that matches your Lighting color, from your own folders or from the internet. Let Mochi match it, or pick one yourself.</p></header>
+    <div class="card glass" id="wallSourceCard">
+      <div class="cardhead"><h3>Where pictures come from</h3><span class="note" id="wallJob"></span></div>
+      <div class="seg" id="wallSrc"><button data-src="folders">My folders</button><button data-src="online">Online, matched to my color</button></div>
+      <div id="wallFoldersBox" class="srcbox">
+        <div id="wallFolders" class="folderlist"></div>
+        <div class="row"><button class="ghost small" id="wallAddFolder">Add folder…</button>
+          <span class="note">Every picture in these folders (and their subfolders) is measured once for its main color.</span></div>
+      </div>
+      <div id="wallOnlineBox" class="srcbox" hidden>
+        <p class="note">Free wallpapers from <b>wallhaven.cc</b> in the color closest to yours, shaped for each screen: the most-liked 4K pictures first (1440p only when a color and genre have no 4K ones). Safe-for-work pictures only. Only the color and genre are sent; the pictures you use are kept on this PC (the 40 newest).</p>
+        <div class="hwchips" id="wallCats"></div>
+      </div>
+    </div>
+    <div class="wallscreens">
+      <div class="card glass monitor portrait" data-o="portrait">
+        <div class="monhead"><h3>Portrait screen</h3><span class="badge" data-badge></span></div>
+        <img id="wallPortrait" alt="Picture on the portrait screen">
+        <div class="row tight"><button class="primary" data-choose>Choose picture</button><button class="ghost" data-shuffle>Another match</button><button class="ghost" data-auto>Match my color</button></div>
+      </div>
+      <div class="card glass monitor" data-o="landscape">
+        <div class="monhead"><h3>Landscape screen</h3><span class="badge" data-badge></span></div>
+        <img id="wallLandscape" alt="Picture on the landscape screen">
+        <div class="row tight"><button class="primary" data-choose>Choose picture</button><button class="ghost" data-shuffle>Another match</button><button class="ghost" data-auto>Match my color</button></div>
+      </div>
+    </div>
+    <div class="card glass picker" id="wallPicker" hidden>
+      <div class="pickhead"><h3 id="pickTitle">Choose a picture</h3><span class="note" id="pickNote"></span><button class="ghost" id="pickClose">Done</button></div>
+      <div class="wallgrid" id="pickGrid"></div>
+      <div class="row"><button class="ghost" id="pickMore">Show more</button></div>
+    </div>
+    <div class="row">
+      <button id="wallMatch" class="ghost">Match both screens to my color</button>
+      <button id="wallRestore" class="ghost">Restore my old wallpapers</button>
+      <span id="wallInfo" class="note"></span>
+    </div>
+  </section>
+
+  <section id="diagnostics" class="page" aria-labelledby="diagHeading">
+    <header><h1 id="diagHeading">Diagnostics</h1><p>Service health, device connections, and hardware inventory.</p></header>
+    <div class="card glass diag-summary">
+      <div>
+        <div class="diag-summary-title"><strong>Mochi RGB service</strong><span class="diag-status" id="diagServiceStatus" data-status="pending">Waiting</span></div>
+        <p id="diagServiceMessage" class="note">Reading the current status…</p>
+        <p id="diagChecked" class="note" hidden></p>
+        <p id="diagOverall" class="note" hidden></p>
+      </div>
+      <div class="row diag-actions">
+        <button type="button" class="primary" id="diagFix" aria-disabled="true" title="Reconnects stuck devices, the Kraken, switches off RGB apps fighting Mochi, repairs startup and resends every light">Fix everything</button>
+        <button type="button" class="ghost" id="diagRun" aria-disabled="true">Run checks</button>
+        <button type="button" class="ghost" id="diagDiscover" aria-disabled="true">Check devices</button>
+      </div>
+      <p id="diagFeedback" class="diag-feedback note" role="status"></p>
+    </div>
+    <div class="diag-grid" id="diagDetails" hidden>
+      <section class="card glass" aria-labelledby="diagDevicesHeading">
+        <h3 id="diagDevicesHeading">Device connections</h3>
+        <ul class="diag-list" id="diagDevices"></ul>
+      </section>
+      <div>
+        <section class="card glass" aria-labelledby="diagChecksHeading">
+          <h3 id="diagChecksHeading">App checks</h3>
+          <ul class="diag-list" id="diagChecks"></ul>
+        </section>
+        <section class="card glass" aria-labelledby="diagActivityHeading">
+          <h3 id="diagActivityHeading">Recent activity</h3>
+          <ul class="diag-list" id="diagActivity"></ul>
+        </section>
+      </div>
+      <section class="card glass diag-inventory" aria-labelledby="diagInventoryHeading">
+        <div class="cardhead"><h3 id="diagInventoryHeading">Hardware inventory</h3><span class="note" id="diagScan"></span></div>
+        <ul class="diag-sources" id="diagSources" aria-label="Discovery sources" hidden></ul>
+        <ul class="diag-list" id="diagInventory"></ul>
+      </section>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings" class="page">
+    <header><h1>Settings</h1><p>How Mochi RGB runs on this PC.</p></header>
+    <div class="grid two settings-grid">
+      <div class="card glass settings">
+        <h3>Startup</h3>
+        <label class="toggle big"><input type="checkbox" id="setStartup" data-app="startup"><span></span>
+          <div><b>Start with Windows</b><small>Mochi RGB starts at sign-in, takes over every light and the cooler, with no prompts.</small></div></label>
+        <label class="toggle big"><input type="checkbox" id="setTray"><span></span>
+          <div><b>Mochi RGB icon by the clock</b><small>Click it for colors, effects and brightness. Right-click for everything else.</small></div></label>
+        <label class="toggle big"><input type="checkbox" id="setBlock" data-app="block_vendors"><span></span>
+          <div><b>Keep other RGB apps from starting</b><small>NZXT CAM, iCUE, G HUB, Synapse, SteelSeries GG, Armoury Crate and NGENUITY stay installed. They just don't start on their own, and Windows no longer reopens them after a restart. Turn off to put everything back.</small></div></label>
+      </div>
+      <div class="card glass settings">
+        <h3>Lights and alerts</h3>
+        <label class="toggle big"><input type="checkbox" data-set="sleep_lights_off"><span></span>
+          <div><b>Lights off while the PC sleeps</b><small>They come back by themselves when it wakes.</small></div></label>
+        <label class="toggle big"><input type="checkbox" data-set="display_lights_off"><span></span>
+          <div><b>Lights off while the screens are off</b><small>When Windows turns the screens off after you've been away.</small></div></label>
+        <label class="toggle big"><input type="checkbox" data-set="lock_lights_off"><span></span>
+          <div><b>Lights off while the PC is locked</b><small>Win + L turns them off. Signing back in turns them on.</small></div></label>
+        <label class="toggle big"><input type="checkbox" data-set="battery_alerts"><span></span>
+          <div><b>Battery alerts</b><small>A Windows notice when a wireless device drops to 20%, 10% and 5%.</small></div></label>
+      </div>
+    </div>
+    <div class="card glass" id="phoneCard">
+      <div class="cardhead"><h3>Phone</h3></div>
+      <label class="toggle big"><input type="checkbox" id="setPhone"><span></span>
+        <div><b>Control Mochi RGB from your phone</b><small>iPhone or Android, on your home Wi-Fi (or Tailscale). Each phone pairs once with a code, and can only change colors, effects, brightness, power and the cooler screen. Off by default; turning it on lets phones on your private network reach this PC on port 47901.</small></div></label>
+      <div id="phoneBody" class="phonebody" hidden>
+        <div class="phonegrid">
+          <div><span class="note">On your phone, open</span><div class="bigurl" id="phoneUrl"></div></div>
+          <div><span class="note">and type this code</span><div class="bigcode" id="phoneCode"></div><small class="note" id="phoneCodeLeft"></small></div>
+        </div>
+        <p class="note" id="phoneNet"></p>
+        <p class="note">Then tap Share &gt; Add to Home Screen (iPhone) or menu &gt; Add to Home screen (Android) to keep it like an app.</p>
+        <div class="row"><button class="ghost small" id="phoneNewCode">New code</button></div>
+        <div id="phoneDevices" class="phonedevs"></div>
+      </div>
+    </div>
+    <div class="card glass">
+      <h3>Window background</h3>
+      <p class="note">The live background behind this window, in your Lighting colors. It only runs while the window is open.</p>
+      <div id="bgDesigns" class="seg"></div>
+      <label class="slider theme-visibility">Theme visibility <output id="bgVisibilityOut">75%</output>
+        <input id="bgVisibility" type="range" min="20" max="100" value="75"></label>
+    </div>
+    <div class="card glass">
+      <div class="cardhead"><h3>Hardware on this PC</h3>
+        <span class="row"><button class="ghost small" id="setupAgain">Welcome screen</button><button class="ghost small" id="scanBtn">Scan again</button></span></div>
+      <p class="note" id="scanNote" role="status">Looking for hardware…</p>
+      <div id="scanList" class="scanlist"></div>
+    </div>
+    <div class="card glass about">
+      <img src="/assets/app_256.png" alt="">
+      <div><b>Mochi RGB</b> <span id="aboutVersion"></span> <a id="aboutUpdate" class="update" target="_blank" rel="noopener" hidden></a>
+        <p>Runs on its own in the background as a Windows task. No other software is needed. Settings are kept in <code id="aboutData"></code>.</p></div>
+      <button id="quit" class="ghost">Quit Mochi RGB</button>
+    </div>
+  </section>
+</main>
+
+<div id="offline" class="offline" hidden>
+  <div class="offcard glass" role="alert">
+    <div class="spinner-dot" aria-hidden="true"></div>
+    <b>Reconnecting to Mochi RGB…</b>
+    <p>The background service isn't answering right now. This window reconnects by itself as soon as it's back.</p>
+    <button class="ghost small" id="offRetry">Try now</button>
+  </div>
+</div>
+<div id="setup" class="setup" hidden>
+  <div class="setupcard glass" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+    <div class="setuphead">
+      <img src="/assets/app_256.png" alt="">
+      <div><h2 id="setupTitle">Welcome to Mochi RGB</h2>
+        <p>See what Mochi RGB found on this PC, how it connects, and which lighting controls are available.</p></div>
+    </div>
+    <div class="setupbody">
+      <div id="setupScan"></div>
+      <div id="setupRivals"></div>
+      <div id="setupKraken"></div>
+      <h4 class="section-t">Your choices</h4>
+      <div class="setupopts">
+        <label class="toggle big"><input type="checkbox" data-app="startup"><span></span>
+          <div><b>Start with Windows</b><small>Your lights come on at sign-in, with no prompts.</small></div></label>
+        <label class="toggle big"><input type="checkbox" data-set="tray"><span></span>
+          <div><b>Mochi RGB icon by the clock</b><small>Click it for colors, effects and brightness.</small></div></label>
+        <label class="toggle big"><input type="checkbox" data-set="sleep_lights_off"><span></span>
+          <div><b>Lights off while the PC sleeps</b><small>They come back by themselves when it wakes.</small></div></label>
+        <label class="toggle big"><input type="checkbox" data-app="block_vendors"><span></span>
+          <div><b>Keep other RGB apps from starting</b><small>They stay installed. Turn this off in Settings to put them back.</small></div></label>
+      </div>
+      <p class="note">Everything here can be changed later in Settings. Your wallpaper is never changed unless you switch that on yourself.</p>
+    </div>
+    <div class="setupfoot">
+      <button class="ghost" id="setupScanBtn">Scan again</button>
+      <button class="primary" id="setupDone">Done</button>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="fx.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

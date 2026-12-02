@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mochi RGB</title>
+<meta name="theme-color" content="#11121a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mochi RGB">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+  :root { --bg: #0b0d14; --card: rgba(255, 255, 255, .075); --line: rgba(255, 255, 255, .13); --line2: rgba(255, 255, 255, .22);
+    --text: #f6f7fb; --mute: #b9bed0; --accent: #ffb7c5; --accent2: #a7d8f0; --on-accent: #2a1218; --bad: #ff6b81; --glow: #ffb7c5; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 -apple-system, "Segoe UI", Roboto, system-ui, sans-serif; }
+  body { min-height: 100vh; padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    background: radial-gradient(120% 50% at 100% 0%, color-mix(in srgb, var(--glow) 16%, transparent), transparent 70%), var(--bg); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .head img { width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 0 20px -4px var(--glow); }
+  .head .t { flex: 1; min-width: 0; }
+  .head b { display: block; font-size: 20px; font-weight: 750; }
+  .head small { display: block; color: var(--mute); font-size: 14px; }
+  .switch { width: 60px; height: 34px; border-radius: 34px; border: 0; background: rgba(255, 255, 255, .26); position: relative; flex: none; transition: .2s; }
+  .switch::after { content: ""; position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch.on { background: var(--accent); box-shadow: 0 0 18px -2px var(--accent); }
+  .switch.on::after { left: 30px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
+  .label { font-size: 12px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--mute); margin-bottom: 10px;
+    display: flex; justify-content: space-between; gap: 10px; }
+  #strip { display: block; width: 100%; height: 40px; border-radius: 12px; background: #000; box-shadow: 0 0 34px -10px var(--glow); }
+  .colors { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .sw { position: relative; width: 64px; height: 64px; border-radius: 50%; background: var(--c, #fff); flex: none;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, .2), 0 0 24px -4px var(--glow); }
+  .sw.small { width: 40px; height: 40px; }
+  .sw input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; border: 0; padding: 0; }
+  .sw.dim { opacity: .4; }
+  .hex { width: 120px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line2); border-radius: 10px; padding: 10px 12px;
+    font: 16px ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; color: var(--text); }
+  .grow { flex: 1; }
+  .dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+  .dot { aspect-ratio: 1; width: 100%; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .14); background: var(--c); padding: 0; }
+  .dot.on { border-color: #fff; box-shadow: 0 0 12px -1px var(--c); }
+  .fx { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .chip { border: 1px solid var(--line); border-radius: 12px; background: rgba(0, 0, 0, .25); padding: 9px 8px 8px; text-align: left; font-size: 14px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 52px; }
+  .chip.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .chip canvas { display: block; width: 100%; height: 10px; border-radius: 5px; margin-bottom: 6px; background: #000; }
+  select { width: 100%; background: rgba(0, 0, 0, .35); border: 1px solid var(--line2); border-radius: 12px; padding: 12px; }
+  select option, select optgroup { background: #151824; }
+  .slider { display: grid; grid-template-columns: 96px 1fr 56px; align-items: center; gap: 10px; color: var(--mute); font-size: 15px; min-height: 44px; }
+  .slider output { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 30px; margin: 0; }
+  .row { display: flex; gap: 10px; }
+  .btn { flex: 1; border: 1px solid var(--line2); background: rgba(255, 255, 255, .07); border-radius: 14px; padding: 13px 10px; font-size: 15px; }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), #ff8fa8); color: var(--on-accent); border: 0; font-weight: 700; }
+  button:disabled { cursor: default; opacity: .55; }
+  .subtle, .feedback { color: var(--mute); font-size: 13px; margin: 8px 0 0; }
+  .feedback:empty { display: none; }
+  .feedback[data-error] { color: var(--bad); }
+  .fields { display: grid; gap: 10px; margin-top: 12px; }
+  .fields > label:not(.slider) { color: var(--mute); font-size: 14px; }
+  .fields > label > select { margin-top: 4px; color: var(--text); }
+  .device-colors { display: flex; align-items: center; gap: 16px; }
+  .device-colors label { display: flex; align-items: center; gap: 8px; color: var(--mute); font-size: 13px; }
+  .device-colors input { width: 42px; height: 42px; padding: 2px; border: 1px solid var(--line2); border-radius: 10px; background: transparent; }
+  .device-colors input:disabled { opacity: .55; }
+  .device-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  .device-head .btn { white-space: nowrap; }
+  .details summary { cursor: pointer; padding: 9px 0; min-height: 44px; }
+  .details summary span { color: var(--mute); font-size: 13px; margin-left: .45em; }
+  .healthrows { list-style: none; padding: 0; margin: 8px 0 2px; }
+  .healthrows li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .healthrows li span:last-child { color: var(--mute); text-align: right; }
+  .screen-nav { margin-top: 10px; }
+  .temps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+  .temps b { display: block; font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .temps span { color: var(--mute); font-size: 13px; }
+  .foot { color: var(--mute); font-size: 13px; text-align: center; }
+  .foot a { color: var(--accent2); }
+  /* pairing */
+  .pair { text-align: center; padding-top: 6vh; }
+  .pair img { width: 96px; height: 96px; border-radius: 24px; box-shadow: 0 0 40px -6px var(--glow); }
+  .pair h1 { font-size: 26px; margin: 18px 0 6px; }
+  .pair p { color: var(--mute); margin: 0 0 20px; }
+  .code { width: 100%; text-align: center; letter-spacing: 12px; font: 700 34px ui-monospace, Menlo, Consolas, monospace; padding: 14px;
+    background: rgba(0, 0, 0, .35); border: 1px solid var(--line2); border-radius: 16px; color: var(--text); margin-bottom: 10px; }
+  .name { width: 100%; padding: 12px 14px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line2); border-radius: 12px; color: var(--text); margin-bottom: 14px; }
+  .err { color: var(--bad); min-height: 22px; margin-top: 10px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap" id="pairView" hidden>
+  <div class="pair">
+    <img src="/icon-192.png" alt="">
+    <h1>Pair with Mochi RGB</h1>
+    <p>On your PC, open Mochi RGB &gt; Settings &gt; Phone and type the 6-digit code shown there.</p>
+    <input class="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="Pairing code">
+    <input class="name" id="pname" maxlength="40" placeholder="Name for this phone" aria-label="Name for this phone">
+    <button class="btn primary" id="pairBtn" style="width:100%">Pair this phone</button>
+    <div class="err" id="pairErr" role="alert"></div>
+  </div>
+</div>
+
+<div class="wrap" id="mainView" hidden>
+  <div class="head">
+    <img src="/icon-192.png" alt="">
+    <div class="t"><b>Mochi RGB</b><small id="status" role="status">Connecting…</small></div>
+    <button class="switch" id="power" role="switch" aria-checked="true" aria-label="All lights on or off"></button>
+  </div>
+  <canvas id="strip" height="40" aria-hidden="true"></canvas>
+  <div class="card">
+    <div class="label"><span>Color</span></div>
+    <div class="colors">
+      <label class="sw" id="sw1"><input type="color" id="c1" aria-label="Main color"></label>
+      <input class="hex" id="hex1" maxlength="7" spellcheck="false" autocapitalize="characters" aria-label="Main color hex code">
+      <span class="grow"></span>
+      <label class="sw small" id="sw2"><input type="color" id="c2" aria-label="Second color"></label>
+    </div>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="card">
+    <div class="label"><span>Effect</span><span id="fxName"></span></div>
+    <div class="fx" id="fx"></div>
+    <select id="allfx" aria-label="All effects"></select>
+  </div>
+  <div class="card">
+    <label class="slider">Desk <input type="range" id="brightness" min="5" max="100"><output id="oB"></output></label>
+    <label class="slider">Inside case <input type="range" id="case_brightness" min="5" max="100"><output id="oC"></output></label>
+    <label class="slider">Speed <input type="range" id="speed" min="0.25" max="3" step="0.05"><output id="oS"></output></label>
+  </div>
+  <section class="card" id="deviceCard" hidden aria-labelledby="deviceTitle">
+    <div class="label"><span id="deviceTitle">Device lighting</span><span id="deviceStatus"></span></div>
+    <div class="device-head">
+      <select id="devicePick" aria-label="Device"></select>
+      <button class="btn" id="devicePower" type="button"></button>
+    </div>
+    <form class="fields" id="deviceForm">
+      <label>Effect <select id="deviceEffect"></select></label>
+      <div class="device-colors">
+        <label>Main color <input type="color" id="deviceColor"></label>
+        <label>Second color <input type="color" id="deviceColor2"></label>
+      </div>
+      <label class="slider">Brightness <input type="range" id="deviceBrightness" min="0" max="100"><output id="deviceBrightnessOut"></output></label>
+      <label class="slider">Speed <input type="range" id="deviceSpeed" min="0.1" max="5" step="0.05"><output id="deviceSpeedOut"></output></label>
+      <label class="slider" id="deviceStarsRow" hidden>Stars <input type="range" id="deviceStars" min="0" max="1"><output id="deviceStarsOut"></output></label>
+      <div class="row"><button class="btn" id="deviceReset" type="button">Use PC look</button><button class="btn primary" id="deviceApply" type="submit">Apply</button></div>
+    </form>
+    <p class="subtle" id="deviceDetail" hidden>Zones and individual lights keep their own overrides.</p>
+    <p class="feedback" id="deviceFeedback" role="status"></p>
+  </section>
+  <div class="card" id="screenCard">
+    <div class="label"><span>Cooler screen</span></div>
+    <select id="screenPick" aria-label="Cooler screen preset"></select>
+    <div class="row screen-nav"><button class="btn" id="prevScreen">‹ Previous</button><button class="btn" id="nextScreen">Next ›</button></div>
+    <p class="feedback" id="screenFeedback" role="status"></p>
+  </div>
+  <div class="card temps">
+    <div><b id="tc">—</b><span>CPU</span></div><div><b id="tg">—</b><span>GPU</span></div><div><b id="tl">—</b><span>Liquid</span></div>
+  </div>
+  <details class="card details" id="pcStatus">
+    <summary>PC status <span id="healthSummary"></span></summary>
+    <p class="subtle" id="healthChecked" role="status"></p>
+    <ul class="healthrows" id="healthChecks" aria-label="App checks"></ul>
+    <ul class="healthrows" id="healthDevices" aria-label="Lighting connection checks"></ul>
+  </details>
+  <p class="foot" id="installTip"></p>
+  <p class="foot"><a href="#" id="unpair">Unpair this phone</a></p>
+</div>
+<script src="/fx.js"></script>
+<script src="/phone.js"></script>
+</body>
+</html>

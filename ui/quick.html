@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mochi RGB quick panel</title>
+<style>
+  :root { --bg: #11121a; --card: rgba(255, 255, 255, .075); --line: rgba(255, 255, 255, .13); --line2: rgba(255, 255, 255, .22);
+    --text: #f6f7fb; --mute: #b9bed0; --accent: #ffb7c5; --accent2: #a7d8f0; --on-accent: #2a1218; --good: #6ee7a8; --bad: #ff6b81;
+    --glow: #ffb7c5; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; user-select: none;
+    font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; padding: 14px 14px 12px; gap: 10px;
+    background: radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, var(--glow) 14%, transparent), transparent 70%), var(--bg); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .head { display: flex; align-items: center; gap: 10px; }
+  .head img { width: 32px; height: 32px; border-radius: 9px; box-shadow: 0 0 18px -4px var(--glow); }
+  .head .t { flex: 1; min-width: 0; }
+  .head b { display: block; font-size: 15px; font-weight: 750; letter-spacing: -.1px; }
+  .head small { display: block; color: var(--mute); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head small.warn { color: #ffcf8a; }
+  .switch { width: 44px; height: 24px; border-radius: 24px; border: 0; background: rgba(255, 255, 255, .16); position: relative; transition: .2s; flex: none; }
+  .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch.on { background: var(--accent); box-shadow: 0 0 16px -2px var(--accent); }
+  .switch.on::after { left: 23px; }
+  .switch:focus-visible, .chip:focus-visible, .dot:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  #strip { width: 100%; height: 30px; border-radius: 10px; display: block; background: #000; box-shadow: 0 0 34px -10px var(--glow); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; }
+  .label { font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--mute); margin-bottom: 8px;
+    display: flex; justify-content: space-between; }
+  .colors { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .sw { position: relative; width: 44px; height: 44px; border-radius: 50%; background: var(--c, #fff); flex: none; cursor: pointer;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, .2), 0 0 22px -4px var(--glow); }
+  .sw.small { width: 28px; height: 28px; }
+  .sw input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+  .sw.dim { opacity: .35; }
+  .hex { width: 86px; background: rgba(0, 0, 0, .35); color: var(--text); border: 1px solid var(--line2); border-radius: 8px;
+    padding: 6px 8px; font: 12.5px ui-monospace, Consolas, monospace; letter-spacing: .5px; text-transform: uppercase; }
+  .hex:focus, select:focus { outline: none; border-color: var(--accent); }
+  .grow { flex: 1; }
+  .dots { display: flex; flex-wrap: wrap; gap: 5px; justify-content: space-between; }
+  .dot { width: 19px; height: 19px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .12); background: var(--c); padding: 0; transition: .12s; }
+  .dot:hover { transform: scale(1.15); }
+  .dot.on { border-color: #fff; box-shadow: 0 0 10px -1px var(--c); }
+  .fx { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .chip { border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .25); padding: 6px 7px 5px; text-align: left; font-size: 11.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: .12s; }
+  .chip:hover { border-color: var(--line2); }
+  .chip.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .chip canvas { display: block; width: 100%; height: 9px; border-radius: 4px; margin-bottom: 4px; background: #000; }
+  select { width: 100%; background: rgba(0, 0, 0, .35); color: var(--text); border: 1px solid var(--line2); border-radius: 9px; padding: 6px 8px; font: inherit; }
+  select option, select optgroup { background: #151824; }
+  .slider { display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 8px; color: var(--mute); font-size: 12px; }
+  .slider + .slider { margin-top: 4px; }
+  .slider output { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+  .foot { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+  .temps { display: flex; gap: 10px; flex: 1; font-size: 11.5px; color: var(--mute); }
+  .temps b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .btn { border: 1px solid var(--line2); background: rgba(255, 255, 255, .05); border-radius: 10px; padding: 7px 10px; font-size: 12px; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), #ff8fa8); color: var(--on-accent); border: 0; font-weight: 700; }
+  .offline { position: fixed; inset: 0; display: none; place-items: center; text-align: center; background: var(--bg); padding: 30px; }
+  .offline.show { display: grid; }
+  .offline p { color: var(--mute); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+  <div class="head">
+    <img src="/assets/app_256.png" alt="">
+    <div class="t"><b>Mochi RGB</b><small id="status">Connecting…</small></div>
+    <button class="switch" id="power" role="switch" aria-checked="true" aria-label="All lights on or off"></button>
+  </div>
+
+  <canvas id="strip" height="30" aria-hidden="true"></canvas>
+
+  <div class="card">
+    <div class="label"><span>Color</span></div>
+    <div class="colors">
+      <label class="sw" id="sw1" title="Main color"><input type="color" id="c1" aria-label="Main color"></label>
+      <input class="hex" id="hex1" maxlength="7" spellcheck="false" aria-label="Main color hex code">
+      <span class="grow"></span>
+      <label class="sw small" id="sw2" title="Second color (used by two-color effects)"><input type="color" id="c2" aria-label="Second color"></label>
+    </div>
+    <div class="dots" id="dots"></div>
+  </div>
+
+  <div class="card">
+    <div class="label"><span>Effect</span><span id="fxName"></span></div>
+    <div class="fx" id="fx"></div>
+    <select id="allfx" aria-label="All effects"></select>
+  </div>
+
+  <div class="card">
+    <label class="slider">Desk <input type="range" id="brightness" min="5" max="100"><output id="oB"></output></label>
+    <label class="slider">Inside case <input type="range" id="case_brightness" min="5" max="100"><output id="oC"></output></label>
+    <label class="slider">Speed <input type="range" id="speed" min="0.25" max="3" step="0.05"><output id="oS"></output></label>
+  </div>
+
+  <div class="foot">
+    <div class="temps"><span>CPU <b id="tc">—</b></span><span>GPU <b id="tg">—</b></span><span>Liquid <b id="tl">—</b></span></div>
+    <button class="btn" id="nextScreen" title="Show the next cooler screen design">Next screen</button>
+    <button class="btn primary" id="openApp">Open</button>
+  </div>
+
+  <div class="offline" id="offline"><div><b>Mochi RGB isn't running</b><p>Click Open to start it.</p></div></div>
+
+<script src="fx.js"></script>
+<script src="quick.js"></script>
+</body>
+</html>

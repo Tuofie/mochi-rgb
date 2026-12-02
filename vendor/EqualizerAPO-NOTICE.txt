@@ -1,0 +1,6 @@
+Equalizer APO 1.4.2 (EqualizerAPO-x64-1.4.2.exe), unmodified, by Jonas Thedering.
+Free software under the GNU General Public License v2. Source code and licence:
+https://sourceforge.net/projects/equalizerapo/
+Mochi RGB runs this installer only when you press "Set up voice styles" on its Sound page,
+then writes Equalizer APO's config file for the voice styles you choose.
+Verified download: MD5 410aab9749ae4673b950bc29a4eb226f, 11980366 bytes (as published by SourceForge).

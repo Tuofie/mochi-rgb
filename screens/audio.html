@@ -1,0 +1,89 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<!-- Sound visualizer (NZXT CAM's Audio Visual): moves to whatever the PC is playing.
+     Mochi RGB sends the newest sound samples ({audio: [...]}) about 15 times a second while this shows.
+     ?style=ring (bars around a circle) | bars (bars along the bottom) -->
+<style>
+  canvas { position: absolute; inset: 0; z-index: 1; }
+  .center { position: relative; z-index: 2; text-align: center; font-size: 22px; letter-spacing: 8px; color: rgba(255,255,255,.6); font-weight: 700; }
+</style></head><body>
+<div class="stage"><div class="bg"></div><canvas id="cv" width="640" height="640"></canvas><div class="center" id="note"></div></div>
+<script src="common.js"></script>
+<script>
+  const style = Mochi.param("style", "ring"), N = 256, BARS = style === "bars" ? 32 : 64;
+  const ctx = cv.getContext("2d");
+  let samples = null, heard = 0;
+  const level = new Float32Array(BARS), peak = new Float32Array(BARS);
+  Mochi.onSound((s) => { samples = s; heard = performance.now(); });
+
+  // In-place radix-2 FFT of N real samples (Hann window) -> magnitudes of N/2 bins.
+  const re = new Float32Array(N), im = new Float32Array(N), mag = new Float32Array(N / 2);
+  const hann = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+  function spectrum(s) {
+    for (let i = 0; i < N; i++) { re[i] = (s[i] || 0) * hann[i]; im[i] = 0; }
+    for (let i = 1, j = 0; i < N; i++) {
+      let bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+      if (i < j) { [re[i], re[j]] = [re[j], re[i]]; }
+    }
+    for (let len = 2; len <= N; len <<= 1) {
+      const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < N; i += len) {
+        let cr = 1, ci = 0;
+        for (let k = 0; k < len / 2; k++) {
+          const a = i + k, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+        }
+      }
+    }
+    for (let i = 0; i < N / 2; i++) mag[i] = Math.hypot(re[i], im[i]);
+  }
+  // Bars on a log scale: bass on the left / at the top, treble on the right.
+  const edges = Array.from({ length: BARS + 1 }, (_, i) => Math.max(1, Math.round(Math.pow(N / 2 - 1, i / BARS))));
+  function bars() {
+    const quiet = !samples || !samples.length || performance.now() - heard > 600;
+    if (Mochi.demo) {             // previews: a believable song
+      const t = performance.now() / 1000;
+      samples = Array.from({ length: N }, (_, i) => 0.35 * Math.sin(i * (0.08 + 0.02 * Math.sin(t))) * (0.6 + 0.4 * Math.sin(t * 2.1))
+        + 0.18 * Math.sin(i * 0.6 + t * 3) + 0.08 * Math.sin(i * 1.9));
+    }
+    if (!quiet || Mochi.demo) spectrum(samples);
+    for (let b = 0; b < BARS; b++) {
+      let m = 0;
+      if (!quiet || Mochi.demo) for (let k = edges[b]; k <= Math.max(edges[b], edges[b + 1] - 1); k++) m = Math.max(m, mag[k]);
+      const target = m ? Math.max(0, Math.min(1, (20 * Math.log10(m) + 18) / 42)) : 0;
+      level[b] = target > level[b] ? level[b] + (target - level[b]) * 0.6 : level[b] * 0.86;
+      peak[b] = Math.max(level[b], peak[b] - 0.012);
+    }
+    note.textContent = quiet && !Mochi.demo ? "PLAY SOMETHING" : "";
+  }
+  function draw() {
+    bars();
+    const [ca, cb] = Mochi.colors(), t = performance.now() / 1000;
+    ctx.clearRect(0, 0, 640, 640);
+    if (style === "bars") {
+      const w = 560 / BARS;
+      for (let b = 0; b < BARS; b++) {
+        const h = 8 + level[b] * 300, x = 40 + b * w;
+        const g = ctx.createLinearGradient(0, 470, 0, 470 - h); g.addColorStop(0, cb); g.addColorStop(1, ca);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x + 2, 470 - h, w - 4, h, 4); ctx.fill();
+        ctx.fillStyle = ca; ctx.fillRect(x + 2, 470 - 8 - peak[b] * 300 - 6, w - 4, 3);
+      }
+    } else {
+      const bass = (level[0] + level[1] + level[2] + level[3]) / 4, R = 132 + bass * 26;
+      const glow = ctx.createRadialGradient(320, 320, 20, 320, 320, R);
+      glow.addColorStop(0, ca + "55"); glow.addColorStop(1, "transparent");
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(320, 320, R, 0, Math.PI * 2); ctx.fill();
+      ctx.lineCap = "round"; ctx.lineWidth = 7;
+      for (let b = 0; b < BARS; b++) {
+        const a = (b / BARS) * Math.PI * 2 - Math.PI / 2 + t * 0.15, len = 10 + level[b] * 150;
+        const g = ctx.createLinearGradient(320 + Math.cos(a) * R, 320 + Math.sin(a) * R, 320 + Math.cos(a) * (R + len), 320 + Math.sin(a) * (R + len));
+        g.addColorStop(0, cb); g.addColorStop(1, ca);
+        ctx.strokeStyle = g; ctx.beginPath();
+        ctx.moveTo(320 + Math.cos(a) * (R + 6), 320 + Math.sin(a) * (R + 6));
+        ctx.lineTo(320 + Math.cos(a) * (R + 6 + len), 320 + Math.sin(a) * (R + 6 + len)); ctx.stroke();
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+</script></body></html>

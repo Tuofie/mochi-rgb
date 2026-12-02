@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: 144px; height: 144px; background: #0a111b; overflow: hidden; }
+  .k { position: absolute; left: 0; top: 0; width: 144px; height: 144px; background: radial-gradient(circle at 50% 46%, #1b1d33 0%, #0b121c 62%);
+       border: 2px solid #1e2c3c; box-sizing: border-box; font-family: "Segoe UI", Arial, sans-serif; }
+  .tl { position: absolute; left: 6px; top: 6px; width: 30px; height: 2px; background: #ff4fd8; box-shadow: 0 0 6px #ff4fd8; }
+  .tl2 { position: absolute; left: 6px; top: 6px; width: 2px; height: 14px; background: #ff4fd8; box-shadow: 0 0 6px #ff4fd8; }
+  .br { position: absolute; right: 6px; top: 136px; width: 30px; height: 2px; background: #ff4fd8; box-shadow: 0 0 6px #ff4fd8; }
+  .br2 { position: absolute; right: 6px; top: 124px; width: 2px; height: 14px; background: #ff4fd8; box-shadow: 0 0 6px #ff4fd8; }
+  .tag { position: absolute; left: 12px; top: 12px; font: 600 8px Consolas, monospace; letter-spacing: 1px; color: #c06bd0; }
+  .label { position: absolute; left: 0; right: 0; top: 110px; text-align: center; font-weight: 800; font-size: 15px;
+           color: #fff; letter-spacing: .5px; }
+  .line { position: absolute; left: 12px; right: 12px; top: 104px; border-top: 1px dashed #24384a; }
+  svg { position: absolute; left: 32px; top: 22px; }
+</style></head><body><div class="k">
+  <div class="tl"></div><div class="tl2"></div><div class="br"></div><div class="br2"></div>
+  <div class="tag">MOCHI / LINK</div>
+  <svg width="80" height="76" viewBox="0 0 80 76">
+    <defs>
+      <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ff4fd8"/><stop offset=".33" stop-color="#ffb7c5"/>
+        <stop offset=".66" stop-color="#a7d8f0"/><stop offset="1" stop-color="#8f7bff"/>
+      </linearGradient>
+      <radialGradient id="body" cx=".45" cy=".35" r=".75">
+        <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#ffe3ea"/><stop offset="1" stop-color="#ffb7c5"/>
+      </radialGradient>
+      <filter id="glow"><feGaussianBlur stdDeviation="2.2"/></filter>
+    </defs>
+    <circle cx="40" cy="40" r="33" fill="none" stroke="url(#ring)" stroke-width="4" filter="url(#glow)" opacity=".9"/>
+    <circle cx="40" cy="40" r="33" fill="none" stroke="url(#ring)" stroke-width="2.5"/>
+    <path d="M14 50 C14 30 26 22 40 22 C54 22 66 30 66 50 C66 58 58 61 40 61 C22 61 14 58 14 50 Z" fill="url(#body)"/>
+    <ellipse cx="31" cy="44" rx="2.6" ry="3.4" fill="#3a2230"/>
+    <ellipse cx="49" cy="44" rx="2.6" ry="3.4" fill="#3a2230"/>
+    <path d="M37 49 Q40 52 43 49" stroke="#3a2230" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <ellipse cx="25" cy="50" rx="4" ry="2.4" fill="#ff8fa8" opacity=".75"/>
+    <ellipse cx="55" cy="50" rx="4" ry="2.4" fill="#ff8fa8" opacity=".75"/>
+  </svg>
+  <div class="line"></div>
+  <div class="label">MOCHI RGB</div>
+</div></body></html>

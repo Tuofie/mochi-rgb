@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<!-- Three readings (NZXT CAM's Triple Infographic): a big one on the left, two stacked on the right,
+     the NZXT logo on top. Same positions as CAM. ?a=cpu&b=gpu&c=liquid (any reading)  ?logo=1 -->
+<style>
+  .reading { position: absolute; transform: translate(-50%, 0); text-align: center; line-height: 1; z-index: 3; }
+  .reading b { display: inline-block; position: relative; font-weight: 700; letter-spacing: -2px; font-variant-numeric: tabular-nums;
+    color: var(--num, #fff); }
+  .reading .u { color: inherit; }
+  .reading > span { color: var(--txt, #fff); }
+  /* the ° sits raised beside the number without pushing it off centre, as CAM draws it */
+  .reading .u.deg { position: absolute; left: 100%; top: .3em; font-size: .32em; font-weight: 500; margin-left: .19em; }
+  .reading > span { display: block; font-weight: 700; margin-top: 4px; }
+  #r1 > span { margin-top: 8px; }
+  .has-logo .nzxtlogo { top: 80px; }
+</style></head><body>
+<div class="stage"><div class="bg"></div>
+  <div class="reading cam outline" id="r1"><b>--</b><span></span></div>
+  <div class="reading cam outline" id="r2"><b>--</b><span></span></div>
+  <div class="reading cam outline" id="r3"><b>--</b><span></span></div>
+</div>
+<script src="common.js"></script>
+<script>
+  const pick = (k, d) => (Mochi.METRICS[Mochi.param(k, d)] ? Mochi.param(k, d) : d);
+  const LAYOUT = [   // x is the centre, y the top of the text (CAM's Triple Infographic)
+    { el: r1, key: pick("a", "cpu"), x: 208, y: 195, size: 233, labelSize: 37 },
+    { el: r2, key: pick("b", "gpu"), x: 502, y: 218, size: 74, labelSize: 24 },
+    { el: r3, key: pick("c", "liquid"), x: 502, y: 360, size: 74, labelSize: 24 },
+  ];
+  LAYOUT.forEach((r) => {
+    const long = Mochi.metric(r.key).unit === "GHz";
+    Object.assign(r.el.style, { left: r.x + "px", top: r.y + "px" });
+    r.el.querySelector("b").style.fontSize = (long ? r.size * 0.62 : r.size) + "px";
+    const span = r.el.querySelector("span");
+    span.style.fontSize = r.labelSize + "px"; span.textContent = Mochi.metric(r.key).label;
+  });
+  Mochi.on(() => LAYOUT.forEach((r) => (r.el.querySelector("b").innerHTML = Mochi.html(r.key))));
+</script></body></html>

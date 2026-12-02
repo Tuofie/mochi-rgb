@@ -1,0 +1,20 @@
+# Personal and generated: never in history (same exclusions as tools/build_release.py)
+data/
+backups/
+__pycache__/
+*.pyc
+*.tmp
+runtime/
+assets/thumbs/
+assets/vendor_cache/
+ui/devices/
+app/vx_res/
+*.log
+tools/*.txt
+# This PC only: personal one-off scripts, and PNY's files (not ours to upload)
+tools/*.cmd
+tools/g715_test.py
+tools/streamdock_*.py
+tools/vx_res/
+vendor/NVpower_wrapper.dll
+vendor/Nvidia.bin

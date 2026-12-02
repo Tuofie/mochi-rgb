@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: 144px; height: 144px; background: #0a111b; overflow: hidden; }
+  .k { position: absolute; left: 0; top: 0; width: 144px; height: 144px; background: radial-gradient(circle at 50% 42%, #1b1d33 0%, #0b121c 62%);
+       border: 2px solid #1e2c3c; box-sizing: border-box; font-family: "Segoe UI", Arial, sans-serif; }
+  .tl { position: absolute; left: 6px; top: 6px; width: 30px; height: 2px; background: #ff4fd8; box-shadow: 0 0 6px #ff4fd8; }
+  .tl2 { position: absolute; left: 6px; top: 6px; width: 2px; height: 14px; background: #ff4fd8; box-shadow: 0 0 6px #ff4fd8; }
+  .br { position: absolute; right: 6px; top: 136px; width: 30px; height: 2px; background: #ff4fd8; box-shadow: 0 0 6px #ff4fd8; }
+  .br2 { position: absolute; right: 6px; top: 124px; width: 2px; height: 14px; background: #ff4fd8; box-shadow: 0 0 6px #ff4fd8; }
+  .tag { position: absolute; left: 12px; top: 12px; font: 600 8px Consolas, monospace; letter-spacing: 1px; color: #c06bd0; }
+  .label { position: absolute; left: 0; right: 0; top: 108px; text-align: center; font-weight: 800; font-size: 14px; color: #fff; letter-spacing: .4px; }
+  .line { position: absolute; left: 12px; right: 12px; top: 102px; border-top: 1px dashed #24384a; }
+  svg { position: absolute; left: 37px; top: 24px; filter: drop-shadow(0 0 8px var(--c)); }
+</style></head><body><div class="k">
+  <div class="tl"></div><div class="tl2"></div><div class="br"></div><div class="br2"></div>
+  <div class="tag" id="tag">MOCHI / CTRL</div>
+  <svg id="g" width="70" height="70" viewBox="0 0 70 70"></svg>
+  <div class="line"></div><div class="label" id="label"></div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search), g = q.get("g");
+  document.getElementById("label").textContent = q.get("label") || "";
+  const pink = "#ffb7c5", blue = "#a7d8f0", dim = "#5b6075";
+  const C = { on: pink, off: dim, up: pink, down: blue, fx: pink, screen: blue }[g] || pink;
+  document.querySelector("svg").style.setProperty("--c", C);
+  const bulb = (fill, rays) => `<path d="M35 10 a17 17 0 0 1 10 30.8 v6.2 h-20 v-6.2 A17 17 0 0 1 35 10z" fill="${fill}" stroke="${C}" stroke-width="3"/>
+    <rect x="26" y="50" width="18" height="5" rx="2" fill="${C}"/><rect x="28" y="57" width="14" height="4" rx="2" fill="${C}"/>` +
+    (rays ? [[-1, -1], [1, -1], [-1.4, .2], [1.4, .2]].map(([a, b]) => `<line x1="${35 + a * 22}" y1="${28 + b * 18}" x2="${35 + a * 29}" y2="${28 + b * 24}" stroke="${C}" stroke-width="3" stroke-linecap="round"/>`).join("") : "");
+  const sun = (big) => `<circle cx="35" cy="35" r="${big ? 11 : 8}" fill="${C}"/>` + [...Array(8)].map((_, k) => { const a = k * Math.PI / 4, r1 = big ? 17 : 14, r2 = big ? 27 : 20;
+    return `<line x1="${35 + r1 * Math.cos(a)}" y1="${35 + r1 * Math.sin(a)}" x2="${35 + r2 * Math.cos(a)}" y2="${35 + r2 * Math.sin(a)}" stroke="${C}" stroke-width="${big ? 4 : 3}" stroke-linecap="round" opacity="${big ? 1 : .7}"/>`; }).join("");
+  const G = {
+    on: bulb(pink, true), off: bulb("none", false) + `<line x1="14" y1="58" x2="56" y2="12" stroke="${C}" stroke-width="4" stroke-linecap="round"/>`,
+    up: sun(true), down: sun(false),
+    fx: `<circle cx="35" cy="35" r="25" fill="none" stroke="url(#rb)" stroke-width="6"/><path d="M28 24 L46 35 L28 46 z" fill="${C}"/>
+      <defs><linearGradient id="rb"><stop offset="0" stop-color="#ff4fd8"/><stop offset=".5" stop-color="#ffb7c5"/><stop offset="1" stop-color="#a7d8f0"/></linearGradient></defs>`,
+    screen: `<circle cx="35" cy="35" r="27" fill="#0b0c12" stroke="${C}" stroke-width="4"/><circle cx="35" cy="35" r="19" fill="none" stroke="${pink}" stroke-width="2" stroke-dasharray="4 4"/>
+      <path d="M31 27 L42 35 L31 43 z" fill="${C}"/>`,
+  };
+  document.getElementById("g").innerHTML = G[g] || "";
+</script></body></html>

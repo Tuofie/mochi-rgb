@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Carousel (NZXT CAM's Carousel): shows several designs in turn, fading from one to the next.
+     ?items=<design url>|<design url>|...  ?every=10 (seconds). Live readings are passed on to the design showing. -->
+<style>
+  html, body { margin: 0; width: 640px; height: 640px; overflow: hidden; background: #000; }
+  iframe { position: absolute; inset: 0; width: 640px; height: 640px; border: 0; opacity: 0; transition: opacity .8s; }
+  iframe.on { opacity: 1; }
+</style></head><body>
+<iframe id="f0" tabindex="-1"></iframe><iframe id="f1" tabindex="-1"></iframe>
+<script>
+  const q = new URLSearchParams(location.search);
+  const items = (q.get("items") || "").split("|").filter((u) => u.startsWith("/screens/"));
+  const every = Math.max(3, +(q.get("every") || 10)) * 1000, demo = q.get("demo") === "1";
+  const frames = [f0, f1];
+  let last = null, cur = 0, n = 0;
+  const pass = (fr, d) => { try { const w = fr.contentWindow; if (w && w.nzxt) w.nzxt.v1.onMonitoringDataUpdate(d); } catch (e) { /* not ready */ } };
+  window.nzxt = { v1: { onMonitoringDataUpdate(d) { if (!d.audio) last = d; frames.forEach((fr) => pass(fr, d)); } } };
+  function show(i) {
+    const next = frames[1 - cur], url = items[i % items.length];
+    next.onload = () => { if (last) pass(next, last); next.classList.add("on"); frames[cur].classList.remove("on"); cur = 1 - cur; };
+    next.src = url + (demo ? (url.includes("?") ? "&" : "?") + "demo=1" : "");
+  }
+  if (items.length) { show(0); if (items.length > 1) setInterval(() => show(++n), every); }
+</script></body></html>

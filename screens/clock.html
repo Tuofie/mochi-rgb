@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+  .face { position: relative; width: 600px; height: 600px; border-radius: 50%; display: grid; place-items: center; }
+  .tick { position: absolute; left: 50%; top: 14px; width: 4px; height: 22px; margin-left: -2px; background: rgba(255,255,255,.35);
+    transform-origin: 2px 286px; border-radius: 2px; }
+  .tick.big { height: 34px; background: var(--a); }
+  .sec { position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(var(--a) var(--s), transparent var(--s)); -webkit-mask: radial-gradient(closest-side, transparent 93%, #000 94%);
+    mask: radial-gradient(closest-side, transparent 93%, #000 94%); opacity: .9; }
+  .time { font-size: 170px; font-weight: 800; letter-spacing: -4px; font-variant-numeric: tabular-nums; text-align: center; line-height: 1; }
+  .date { font-size: 30px; text-align: center; color: rgba(255,255,255,.7); margin-top: 10px; letter-spacing: 2px; }
+  .temps { font-size: 26px; text-align: center; margin-top: 26px; color: rgba(255,255,255,.75); }
+  .temps b { color: var(--b); }
+</style></head><body>
+<div class="stage"><div class="bg"></div>
+  <div class="face" id="face"><div class="sec" id="sec"></div>
+    <div><div class="time" id="time">--:--</div><div class="date" id="date"></div><div class="temps" id="temps"></div></div></div>
+</div>
+<script src="common.js"></script>
+<script>
+  for (let i = 0; i < 60; i++) { const t = document.createElement("div"); t.className = "tick" + (i % 5 ? "" : " big");
+    t.style.transform = `rotate(${i * 6}deg)`; face.appendChild(t); }
+  const h24 = Mochi.param("h24", "0") === "1";
+  function tick() {
+    const n = new Date();
+    let h = n.getHours(); if (!h24) h = h % 12 || 12;
+    time.textContent = `${h}:${String(n.getMinutes()).padStart(2, "0")}`;
+    date.textContent = n.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" }).toUpperCase();
+    sec.style.setProperty("--s", ((n.getSeconds() + n.getMilliseconds() / 1000) / 60 * 100).toFixed(2) + "%");
+    requestAnimationFrame(tick);
+  }
+  tick();
+  Mochi.on((d) => { temps.innerHTML = `CPU <b>${Mochi.fmt(d.cpu)}°</b> &nbsp; GPU <b>${Mochi.fmt(d.gpu)}°</b> &nbsp; Liquid <b>${Mochi.fmt(d.liquid, 1)}°</b>`; });
+</script></body></html>
