@@ -355,6 +355,19 @@ namespace Mochi
                 if (state == "refused" && gone) return;
                 Thread.Sleep(400);
             } while (DateTime.UtcNow < deadline);
+            // Stopped serving but the process lingers: 3.0.0 could take minutes to end after its shutdown had finished
+            // (a device call still returning). End it and give Windows up to 5 minutes to finish.
+            // (While it ends, its web server can still hold the port and time out, so don't wait for "refused".)
+            if (pid > 0)
+            {
+                try { using (var p = Process.GetProcessById(pid)) p.Kill(); } catch (Exception) { }
+                var end = DateTime.UtcNow.AddMinutes(5);
+                while (DateTime.UtcNow < end)
+                {
+                    if (ProcessPath(pid) == null && !ProcessAlive(pid)) return;
+                    Thread.Sleep(1000);
+                }
+            }
             throw new IOException("Mochi RGB" + (pid > 0 ? " (PID " + pid + ")" : "") + " did not exit after the shutdown request. Restart Windows, then rerun Setup.");
         }
 
@@ -479,6 +492,7 @@ namespace Mochi
                 foreach (var name in owners.Keys)
                 {
                     var s = TaskState(name);
+                    for (int wait = 0; (s == 4 || s == 2) && wait < 60; wait++) { Thread.Sleep(1000); s = TaskState(name); }   // the task catches up with its process
                     if (s == 4 || s == 2) throw new InvalidOperationException("Startup task " + name + " is still active. Restart Windows or close the existing app, then rerun Setup.");
                 }
 

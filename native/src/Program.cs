@@ -23,7 +23,7 @@ namespace Mochi
 {
     public static class App
     {
-        public const string Version = "3.0.0";
+        public const string Version = "3.0.1";
         public static int Port = 47900;
         public static string Here = AppDomain.CurrentDomain.BaseDirectory;
         public static string Data = Path.Combine(Here, "data");
@@ -139,6 +139,9 @@ namespace Mochi
                     Modules.StopAll();
                     server.Stop();
                     Log("service stopped");
+                    // Everything is handed back and saved. Leftovers (a device read still pending, a browser view) once kept
+                    // the process alive for over 45 s, so Setup gave up on an upgrade: end now.
+                    System.Diagnostics.Process.GetCurrentProcess().Kill();
                 }
             }
             return 0;
@@ -210,7 +213,7 @@ namespace Mochi
             }) { IsBackground = true, Name = "api" }.Start();
         }
 
-        public void Stop() { try { http.Stop(); } catch (Exception) { } }
+        public void Stop() { try { http.Close(); } catch (Exception) { } }      // Close, not Stop: frees the port at once
 
         public static void SendJson(HttpListenerContext ctx, int status, object body)
         {

@@ -1044,6 +1044,15 @@ namespace Mochi
                 try { foreach (KeyValuePair<string, object> kv in (IEnumerable<KeyValuePair<string, object>>)k.Quick()) q[kv.Key] = kv.Value; }
                 catch (Exception e) { App.Log("quick: kraken: " + e.Message); }
             }
+            // The tray panel reads temps.cpu/gpu/liquid; without them it shows "Mochi RGB isn't running".
+            var temps = new Dictionary<string, object> { { "cpu", null }, { "gpu", null }, { "liquid", null } };
+            dynamic cooling = Services.Get("cooling");
+            if (cooling != null)
+            {
+                try { temps["cpu"] = cooling.Cpu; temps["gpu"] = cooling.GpuTemp; temps["liquid"] = cooling.Liquid; }
+                catch (Exception e) { App.Log("quick: temps: " + e.Message); }
+            }
+            q["temps"] = temps;
             return q;
         }
 
