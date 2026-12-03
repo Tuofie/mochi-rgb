@@ -38,7 +38,8 @@ Copy-Listed (Join-Path $root 'assets') $app @('mochi.ico')
 Copy-Listed $root $app (@('index.html', 'app.js', 'fx.js', 'art.js', 'style.css', 'quick.html', 'quick.js', 'phone.html', 'phone.js',
                           'phone.webmanifest') | ForEach-Object { "ui\$_" })
 Copy-Listed $root $app (@('app_180.png', 'app_192.png', 'app_256.png', 'app_512.png', 'mochi.ico', 'q565.js', 'dock_down.png', 'dock_fx.png',
-                          'dock_mochi.png', 'dock_off.png', 'dock_on.png', 'dock_screen.png', 'dock_up.png', 'dock_headset.png', 'dock_mic.png') | ForEach-Object { "assets\$_" })
+                          'dock_mochi.png', 'dock_off.png', 'dock_on.png', 'dock_screen.png', 'dock_up.png', 'dock_headset.png', 'dock_mic.png',
+                          'fonts\Montserrat-Medium.ttf', 'fonts\Montserrat-Bold.ttf', 'fonts\Montserrat-ExtraBold.ttf', 'fonts\OFL.txt') | ForEach-Object { "assets\$_" })
 Copy-Listed $root $app (@('IntelMSR.bin', 'SmbusI801.bin', 'PawnIO-Modules-COPYING.txt',     # PawnIO modules (GPL-2.0)
                           'EqualizerAPO-x64-1.4.2.exe', 'EqualizerAPO-NOTICE.txt') | ForEach-Object { "vendor\$_" })   # voice styles (GPL-2.0)
 Copy-Item -Recurse (Join-Path $root 'screens') (Join-Path $app 'screens')
