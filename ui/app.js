@@ -1343,6 +1343,89 @@ document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
   if (b.dataset.page === "sound") pollSound();
 }));
 
+// Mouse: Hypershift (hold one button, the others switch to a second set of actions). Only shown when the service has
+// it (GET /api/hypershift answers): the Python service doesn't.
+const HS_BUTTONS = { Left: "Left click", Right: "Right click", Middle: "Wheel click", Back: "Back side button",
+                     Forward: "Forward side button", WheelUp: "Wheel up", WheelDown: "Wheel down" };
+const HS_KINDS = [["", "Works as usual"], ["none", "Does nothing"], ["keys", "Presses keys"], ["text", "Types text"],
+                  ["run", "Opens a program or file"], ["media", "Media key"], ["mochi", "Mochi RGB action"]];
+const HS_CHOICES = {
+  media: [["playpause", "Play / pause"], ["next", "Next track"], ["previous", "Previous track"], ["volumeup", "Volume up"],
+          ["volumedown", "Volume down"], ["mute", "Mute sound"]],
+  mochi: [["toggle", "Lights on / off"], ["on", "Lights on"], ["off", "Lights off"], ["desk-up", "Desk lights brighter"],
+          ["desk-down", "Desk lights dimmer"], ["case-up", "Case lights brighter"], ["case-down", "Case lights dimmer"],
+          ["next-effect", "Next lighting effect"], ["next-screen", "Next cooler screen"], ["prev-screen", "Previous cooler screen"],
+          ["next-headset", "Switch to the next headset"], ["mic-mute", "Mute / unmute the mic"]],
+};
+const HS_HINT = { keys: "e.g. ctrl+c, alt+tab, f5", text: "Text to type", run: "C:\\path\\to\\program.exe" };
+let hs = null;
+function hsCell(layer, button) {
+  const action = (hs[layer] || {})[button] || "", i = action.indexOf(":");
+  const kind = i < 0 ? action : action.slice(0, i), arg = i < 0 ? "" : action.slice(i + 1);
+  const label = `${HS_BUTTONS[button]}, ${layer === "Normal" ? "normally" : "while holding Hypershift"}`;
+  const opts = (list, cur) => list.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const sub = HS_CHOICES[kind]
+    ? `<select data-arg aria-label="${esc(label)}: which one">${opts(HS_CHOICES[kind], arg)}</select>`
+    : HS_HINT[kind] ? `<input data-arg type="text" spellcheck="false" value="${esc(arg)}" placeholder="${esc(HS_HINT[kind])}" aria-label="${esc(label)}: ${esc(HS_HINT[kind])}">` : "";
+  return `<div class="hsact" data-layer="${layer}" data-button="${button}">
+    <select data-kind aria-label="${esc(label)}">${opts(HS_KINDS, kind)}</select>${sub}</div>`;
+}
+function renderHypershift() {
+  $("#hsOn").checked = !!hs.Enabled;
+  $("#hsShift").innerHTML = hs.shiftButtons.map((b) => `<option value="${b}"${b === hs.ShiftButton ? " selected" : ""}>${esc(HS_BUTTONS[b] || b)}</option>`).join("");
+  const rows = hs.buttons.filter((b) => b !== hs.ShiftButton).map((b) => `<div class="hsrow"><b>${esc(HS_BUTTONS[b] || b)}</b>
+    ${b === "Left" ? '<div class="hsact"><span class="note">Always works as usual</span></div>' : hsCell("Normal", b)}${hsCell("Shifted", b)}</div>`);
+  $("#hsTable").innerHTML = `<div class="hsrow hshead"><span>Button</span><span>Normally</span><span>While holding Hypershift</span></div>` + rows.join("");
+}
+function hsAction(cell) {
+  const kind = cell.querySelector("[data-kind]").value, arg = cell.querySelector("[data-arg]");
+  if (!kind || kind === "none") return kind;
+  const v = arg ? arg.value.trim() : "";
+  return v ? `${kind}:${v}` : "";          // a half-filled action (no keys typed yet) works as usual until it's complete
+}
+let hsSaving = Promise.resolve();
+function saveHypershift(msg) { hsSaving = hsSaving.then(() => postHypershift(msg)); }      // one at a time: answers keep their order
+async function postHypershift(msg) {
+  const body = { Enabled: hs.Enabled, ShiftButton: hs.ShiftButton, Normal: {}, Shifted: {} };
+  for (const layer of ["Normal", "Shifted"]) {
+    for (const [b, a] of Object.entries(hs[layer] || {})) {
+      const done = a && (a === "none" || /^[a-z]+:./.test(a));
+      if (done && b !== body.ShiftButton && !(layer === "Normal" && b === "Left")) body[layer][b] = a;
+    }
+  }
+  try { const r = await api("/api/hypershift", body); hs.buttons = r.buttons; hs.shiftButtons = r.shiftButtons; toast(msg || "Saved"); }
+  catch (e) { /* api() showed why */ }
+}
+function buildHypershift() {
+  $("#hsOn").onchange = (e) => { hs.Enabled = e.target.checked; saveHypershift(hs.Enabled ? "Hypershift is on" : "Hypershift is off"); };
+  $("#hsShift").onchange = (e) => { hs.ShiftButton = e.target.value; renderHypershift();
+    saveHypershift(`Hold ${HS_BUTTONS[hs.ShiftButton].toLowerCase()} for Hypershift`); };
+  const changed = (e, rerender) => {
+    const cell = e.target.closest(".hsact"); if (!cell || !cell.dataset.layer) return;
+    const { layer, button } = cell.dataset;
+    if (rerender && e.target.matches("[data-kind]")) {
+      const kind = e.target.value;            // a new kind starts with its first choice (media / Mochi) or empty
+      hs[layer][button] = HS_CHOICES[kind] ? `${kind}:${HS_CHOICES[kind][0][0]}` : kind;
+      cell.outerHTML = hsCell(layer, button);
+      const input = $(`.hsact[data-layer="${layer}"][data-button="${button}"] input[data-arg]`);
+      if (input) input.focus();
+    } else hs[layer][button] = hsAction(cell);
+    saveHypershift();
+  };
+  $("#hsTable").onchange = (e) => changed(e, true);
+}
+(async () => {
+  try {
+    const r = await fetch("/api/hypershift");
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!Array.isArray(j.buttons)) return;
+    hs = { ...j, Normal: { ...(j.Normal || {}) }, Shifted: { ...(j.Shifted || {}) } };
+    buildHypershift(); renderHypershift();
+    $("#navMouse").hidden = false;
+  } catch (e) { /* no Hypershift in this service */ }
+})();
+
 // Sound: every Windows output and mic, refreshed while the page is open (new devices appear by themselves).
 let soundBusy = false, soundHeld = 0, soundStyles = [], hearStyles = [], voiceInstalled = false;
 const SOUND_ICON = {

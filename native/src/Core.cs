@@ -229,7 +229,13 @@ namespace Mochi
         static Api()
         {
             Get("/api/state", r => BuildState());
-            Post("/api/action", r => { RunAction(r.Str("action"), r); return new { ok = true }; });
+            // The window, tray and phone send {"do": name}; Stream Dock / --action send {"action": name}.
+            Post("/api/action", r =>
+            {
+                RunAction(r.Str("do") ?? r.Str("action"), r);
+                var lighting = Services.Get("lighting");            // the window's power switch reads "power" from the reply
+                return lighting != null ? (object)lighting.ActionReply() : new { ok = true };
+            });
         }
     }
 

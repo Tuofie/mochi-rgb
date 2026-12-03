@@ -28,6 +28,18 @@ namespace Mochi
             { 0x0257, new Model("Razer Huntsman Mini", "keyboard", 5, 15, true) },
         };
 
+        // The collection each known model answers on best (interface, usage page, usage), from devices.Razer.MODELS
+        static readonly Dictionary<int, int[]> Preferred = new Dictionary<int, int[]>
+        {
+            { 0x0099, new[] { 3, 0x0C, 0x01 } }, { 0x0F1D, new[] { 0, 0x01, 0x02 } }, { 0x0257, new[] { 0, 0x01, 0x06 } },
+        };
+
+        static bool IsPreferred(HidInfo i)
+        {
+            int[] p;
+            return Preferred.TryGetValue(i.Pid, out p) && i.Interface == p[0] && i.UsagePage == p[1] && i.Usage == p[2];
+        }
+
         static readonly byte[] Transactions = { 0x1F, 0x3F, 0xFF };
 
         public HidDevice Dev;
@@ -100,10 +112,11 @@ namespace Mochi
         public static List<Light> Find()
         {
             var found = new List<Light>();
+            if (App.NoLights) return found;
             foreach (var group in Hid.Enumerate(Vid).Where(i => i.FeatLen >= 91).GroupBy(i => i.Pid))
             {
                 if (group.Any(HidDevice.InUse)) continue;
-                foreach (var info in group.OrderBy(i => i.Interface))
+                foreach (var info in group.OrderBy(i => IsPreferred(i) ? 0 : 1).ThenBy(i => i.Interface))
                 {
                     HidDevice dev = null;
                     try
@@ -266,6 +279,7 @@ namespace Mochi
         public static List<Light> Find()
         {
             var found = new List<Light>();
+            if (App.NoLights) return found;
             foreach (var m in Models)
             {
                 var info = Locate(m);

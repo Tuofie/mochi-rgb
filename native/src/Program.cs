@@ -83,7 +83,19 @@ namespace Mochi
                 foreach (var i in Hid.Enumerate().OrderBy(i => i.Vid).ThenBy(i => i.Pid)) Console.WriteLine(i);
                 return 0;
             }
-            if (Arg("--action") != null) return Remote(Arg("--action"));
+            if (Arg("--action") != null)
+            {
+                // Start menu / Stream Dock: start Mochi first if it isn't running (Shell\Startup.cs, found by name
+                // so this file still builds with only some parts).
+                var startup = Type.GetType("Mochi.Startup");
+                var ensure = startup == null ? null : startup.GetMethod("EnsureRunning");
+                if (ensure != null)
+                {
+                    try { ensure.Invoke(null, new object[] { System.Reflection.Assembly.GetExecutingAssembly().Location, Port, 30 }); }
+                    catch (Exception e) { Log("--action: couldn't start Mochi: " + (e.InnerException ?? e).Message); }
+                }
+                return Remote(Arg("--action"));
+            }
             bool first;
             using (new Mutex(true, "Global\\MochiRGB.Native." + Port, out first))
             {

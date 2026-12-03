@@ -140,9 +140,28 @@ namespace Mochi
         readonly FileStream stream;      // null when Windows only lets us use feature reports (keyboards, mice)
 
         // Collections Mochi already drives: a rescan never opens them again, so two threads never mix packets.
-        static readonly HashSet<string> inUse = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Counted: devices on one wireless receiver share a path, and closing one mustn't free the others.
+        static readonly Dictionary<string, int> inUse = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
-        public static bool InUse(HidInfo info) { lock (inUse) return inUse.Contains(info.Path); }
+        public static bool InUse(HidInfo info) { lock (inUse) return inUse.ContainsKey(info.Path); }
+
+        static void Count(string path, int by)
+        {
+            lock (inUse)
+            {
+                int n; inUse.TryGetValue(path, out n); n += by;
+                if (n > 0) inUse[path] = n; else inUse.Remove(path);
+            }
+        }
+
+        [SelfTest]
+        public static void InUseCounts()
+        {
+            var a = new HidInfo { Path = @"\\?\test#shared" };
+            Count(a.Path, 1); Count(a.Path, 1); Count(a.Path, -1);
+            bool still = InUse(a); Count(a.Path, -1);
+            Check.That(still && !InUse(a), "HID: a shared receiver path stays in use until its last device closes");
+        }
 
         public HidDevice(HidInfo info)
         {
@@ -151,7 +170,7 @@ namespace Mochi
             if (handle != null) stream = new FileStream(handle, FileAccess.ReadWrite, 1, true);
             else handle = Hid.Open(info.Path, false);
             if (handle == null) throw new IOException(info.Product + ": couldn't open the device");
-            lock (inUse) inUse.Add(info.Path);
+            Count(info.Path, 1);
         }
 
         static byte[] Pad(byte[] data, int size)
@@ -195,9 +214,11 @@ namespace Mochi
             return Hid.HidD_GetFeature(handle, buf, buf.Length) ? buf : new byte[0];
         }
 
+        int closed;
         public void Dispose()
         {
-            lock (inUse) inUse.Remove(Info.Path);
+            if (System.Threading.Interlocked.Exchange(ref closed, 1) == 1) return;
+            Count(Info.Path, -1);
             if (stream != null) stream.Dispose();
             handle.Dispose();
         }

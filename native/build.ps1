@@ -27,10 +27,13 @@ $sources = foreach ($file in Get-ChildItem $src -Recurse -Filter *.cs) {
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 $dir = Split-Path -Parent $Out
 Copy-Item $icon (Join-Path $dir 'mochi.ico') -Force
-foreach ($folder in 'ui', 'assets') {
+foreach ($folder in 'ui', 'assets', 'screens') {
     $from = Join-Path $root $folder
     if (Test-Path $from) { robocopy $from (Join-Path $dir $folder) /MIR /NFL /NDL /NJH /NJS /NP | Out-Null }
 }
 Get-ChildItem (Join-Path $here 'lib') -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination $dir -Force
+Get-ChildItem (Join-Path $here 'lib\native') -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination $dir -Force   # WebView2Loader (not .NET)
+$vendor = Join-Path $root 'vendor'
+if (Test-Path $vendor) { robocopy $vendor (Join-Path $dir 'vendor') /E /NFL /NDL /NJH /NJS /NP | Out-Null }
 $global:LASTEXITCODE = 0          # robocopy's "files copied" codes aren't failures
 Write-Host "Built $Out"

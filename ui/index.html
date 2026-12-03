@@ -18,6 +18,7 @@
     <button data-page="sound"><i><svg viewBox="0 0 24 24"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/></svg></i>Sound</button>
     <button data-page="screen"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><path d="M12 9.6v2.6l1.6 1"/></svg></i>Cooler screen</button>
     <button data-page="cooling"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2c-.3-3 .4-6.4 3.4-6.6 2.2-.1 3.3 2 2.2 3.9-1 1.6-3.1 2.4-5.6 2.7zM13.8 12c3-.3 6.4.4 6.6 3.4.1 2.2-2 3.3-3.9 2.2-1.6-1-2.4-3.1-2.7-5.6zM12 13.8c.3 3-.4 6.4-3.4 6.6-2.2.1-3.3-2-2.2-3.9 1-1.6 3.1-2.4 5.6-2.7zM10.2 12c-3 .3-6.4-.4-6.6-3.4-.1-2.2 2-3.3 3.9-2.2 1.6 1 2.4 3.1 2.7 5.6z"/></svg></i>Cooling</button>
+    <button data-page="mouse" id="navMouse" hidden><i><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 2.5v6M6 9.5h12"/></svg></i>Mouse</button>
     <button data-page="wallpaper"><i><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 15.5l-4.5-4.5-8.5 8.5"/></svg></i>Wallpaper</button>
     <button data-page="diagnostics"><i><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M6 12h3l2-4 2 8 2-4h3"/></svg></i>Diagnostics</button>
     <button data-page="settings"><i><svg viewBox="0 0 24 24"><path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></svg></i>Settings</button>
@@ -126,6 +127,22 @@
       <div class="card glass"><h3>GPU fans</h3><div id="gpuFanPresets" class="seg"></div></div>
     </div>
     <p class="note">The cooler runs its pump at 100% at 60 °C whatever is chosen. GPU fans go back to Auto when Mochi RGB quits.</p>
+  </section>
+
+  <!-- MOUSE (only when the service has Hypershift) -->
+  <section id="mouse" class="page" aria-labelledby="mouseHeading">
+    <header><h1 id="mouseHeading">Mouse</h1><p>Hypershift: hold one mouse button and your other buttons do something else. Works with any mouse, no maker's app needed.</p></header>
+    <div class="card glass settings">
+      <label class="toggle big"><input type="checkbox" id="hsOn"><span></span>
+        <div><b>Hypershift</b><small>Off: every mouse button works exactly as usual.</small></div></label>
+      <label class="hsshift"><span>Hypershift button</span><select id="hsShift" aria-describedby="hsShiftNote"></select>
+        <small class="note" id="hsShiftNote">Hold this button and the others switch to their Hypershift action. On its own it does nothing else.</small></label>
+    </div>
+    <div class="card glass">
+      <h3>What each button does</h3>
+      <p class="note">"Works as usual" leaves a button alone. Your left click always works as usual unless you hold Hypershift.</p>
+      <div id="hsTable" class="hstable"></div>
+    </div>
   </section>
 
   <!-- WALLPAPER -->
