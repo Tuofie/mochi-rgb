@@ -167,8 +167,13 @@ namespace Mochi
         {
             Info = info;
             handle = Hid.Open(info.Path, true);
-            if (handle != null) stream = new FileStream(handle, FileAccess.ReadWrite, 1, true);
-            else handle = Hid.Open(info.Path, false);
+            if (handle != null && (info.InLen > 0 || info.OutLen > 0))
+            {
+                // Feature-only collections (e.g. the Basilisk V3's control channel) refuse streams: "Incorrect function".
+                try { stream = new FileStream(handle, FileAccess.ReadWrite, 1, true); }
+                catch (Exception) { }
+            }
+            else if (handle == null) handle = Hid.Open(info.Path, false);
             if (handle == null) throw new IOException(info.Product + ": couldn't open the device");
             Count(info.Path, 1);
         }

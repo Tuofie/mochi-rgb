@@ -686,7 +686,7 @@ namespace Mochi
         public static bool FixTask(string exe)
         {
             var t = QueryTask(Task);
-            if (t == null || TaskKind(t, Path.GetDirectoryName(exe)) != "native") return t == null;
+            if (t == null || TaskKind(t, Path.GetDirectoryName(exe)) != "native") return true;   // not ours to fix (none, or another install's)
             if (t.SettingsOk) return true;
             InstallTask(exe, t.Enabled);
             return TaskOk(QueryTask(Task), exe);
