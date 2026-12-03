@@ -282,7 +282,7 @@ namespace Mochi
                 var found = Kraken.Find();
                 if (found.Count == 0) { Error = "Kraken not found"; return; }
                 k = found[0];
-                k.Connect();
+                App.Log("kraken: " + k.Connect());
                 try
                 {
                     var fcs = FanController.Find();

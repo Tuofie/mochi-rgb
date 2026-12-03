@@ -435,11 +435,19 @@ namespace Mochi
         public const double NativeFrameS = 1 / 20.0;
 
         /// <summary>The Mochi companion drawn by Mochi itself (PetScreen): no browser at all.</summary>
+        [StructLayout(LayoutKind.Sequential)] struct PowerThrottling { public uint Version, ControlMask, StateMask; }
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+        [DllImport("kernel32.dll")] static extern bool SetThreadInformation(IntPtr thread, int infoClass, ref PowerThrottling info, int size);
+
         void RunNative()
         {
             PetScreen pet = null;
             try
             {
+                // Windows runs a windowless app's threads as EcoQoS (efficiency cores on hybrid CPUs): ~3x slower
+                // drawing here, so this one thread opts out (ThreadPowerThrottling, execution speed not throttled).
+                var pt = new PowerThrottling { Version = 1, ControlMask = 1, StateMask = 0 };
+                SetThreadInformation(GetCurrentThread(), 3, ref pt, Marshal.SizeOf(pt));
                 pet = new PetScreen(Url);
                 Dictionary<string, object> data = null;
                 new Thread(() =>
@@ -450,16 +458,23 @@ namespace Mochi
                         Thread.Sleep(1500);
                     }
                 }) { IsBackground = true, Name = "cooler screen readings" }.Start();
-                double last = Mono.Now, nextPreview = 0;
+                double last = Mono.Now, nextPreview = 0, drawS = 0, encodeS = 0;
                 while (Running)
                 {
                     var d = data; data = null;
                     if (d != null) pet.Readings(d);
                     double now = Mono.Now;
                     var px = pet.Render(now);
+                    double drawn = Mono.Now;
                     Latest = Q565.Encode(px, PetScreen.S, PetScreen.S);
+                    drawS += drawn - now; encodeS += Mono.Now - drawn;
                     if (now >= nextPreview) { Preview = pet.Jpeg(); nextPreview = now + .5; }
                     Seq++;
+                    if (Seq % 600 == 0)
+                    {
+                        if (Seq % 12000 == 0 || Seq == 600) App.Log(string.Format("screen (native): render {0:0.0} ms, encode {1:0.0} ms", drawS / .6, encodeS / .6));
+                        drawS = encodeS = 0;
+                    }
                     var spare = NativeFrameS - (Mono.Now - last);
                     if (spare > 0) Thread.Sleep((int)(spare * 1000));
                     var after = Mono.Now;
