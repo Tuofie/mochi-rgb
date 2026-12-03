@@ -61,6 +61,16 @@ namespace Mochi
             return o;
         }
 
+        /// <summary>An address's query (?a=1&b=2) like Python's parse_qs.</summary>
+        public static Dictionary<string, List<string>> Query(string url)
+        {
+            int q = (url ?? "").IndexOf('?');
+            if (q < 0) return new Dictionary<string, List<string>>();
+            var rest = url.Substring(q + 1);
+            int hash = rest.IndexOf('#');
+            return ParseQs(hash >= 0 ? rest.Substring(0, hash) : rest);
+        }
+
         /// <summary>Apply framing to the companion's photo layer while leaving the pet and readings in place.</summary>
         public static string CompanionScript(string url)
         {
@@ -419,6 +429,54 @@ namespace Mochi
         {
             Url = url; w = worker;
             thread = new Thread(Run) { IsBackground = true, Name = "cooler screen" };
+            thread.SetApartmentState(ApartmentState.STA);       // WPF draws the native screens
+        }
+
+        public const double NativeFrameS = 1 / 20.0;
+
+        /// <summary>The Mochi companion drawn by Mochi itself (PetScreen): no browser at all.</summary>
+        void RunNative()
+        {
+            PetScreen pet = null;
+            try
+            {
+                pet = new PetScreen(Url);
+                Dictionary<string, object> data = null;
+                new Thread(() =>
+                {
+                    while (Running)
+                    {
+                        try { data = Monitoring.Data(w.Liquid); } catch (Exception) { }
+                        Thread.Sleep(1500);
+                    }
+                }) { IsBackground = true, Name = "cooler screen readings" }.Start();
+                double last = Mono.Now, nextPreview = 0;
+                while (Running)
+                {
+                    var d = data; data = null;
+                    if (d != null) pet.Readings(d);
+                    double now = Mono.Now;
+                    var px = pet.Render(now);
+                    Latest = Q565.Encode(px, PetScreen.S, PetScreen.S);
+                    if (now >= nextPreview) { Preview = pet.Jpeg(); nextPreview = now + .5; }
+                    Seq++;
+                    var spare = NativeFrameS - (Mono.Now - last);
+                    if (spare > 0) Thread.Sleep((int)(spare * 1000));
+                    var after = Mono.Now;
+                    lock (CapMs)
+                    {
+                        CapMs.Add((int)((after - last) * 1000));
+                        if (CapMs.Count > 200) CapMs.RemoveRange(0, 100);
+                    }
+                    last = after;
+                }
+            }
+            catch (Exception e) { if (Running) { Error = Py.ErrorName(e) + ": " + e.Message; App.Log("screen (native): " + e); } }
+            finally
+            {
+                if (pet != null) pet.Dispose();
+                if (Running && Error == null) Error = "OSError: screen drawing ended";
+            }
         }
 
         public void Start() { thread.Start(); }
@@ -462,6 +520,7 @@ namespace Mochi
 
         void Run()
         {
+            if (PetScreen.Handles(Url)) { RunNative(); return; }
             WebRenderer r = null;
             try
             {

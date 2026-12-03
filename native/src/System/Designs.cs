@@ -127,21 +127,13 @@ namespace Mochi
 
         public static List<string[]> WebIntegrations() { return SlowCache.Get("web_screens", 30, () => CamWebScreens()) as List<string[]> ?? new List<string[]>(); }
 
-        /// <summary>Is the Mochi companion app's cooler page (port 8098) running on this PC? (checked once a minute)</summary>
+        /// <summary>Is the Mochi companion app on this PC? It shares its state for the cooler screen in a file
+        /// (Mochi draws the screen itself), refreshed every couple of seconds while it runs.</summary>
         public static bool PcMochi()
         {
-            var v = SlowCache.Get("pcmochi", 60, () =>
-            {
-                try
-                {
-                    var req = (HttpWebRequest)WebRequest.Create(ScreenFraming.CompanionUrl);
-                    req.Timeout = 500;
-                    using (req.GetResponse()) { }
-                    return true;
-                }
-                catch (Exception) { return false; }
-            });
-            return v is bool && (bool)v;
+            var file = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath(), "MochiRGB", "companion-state.json");
+            try { return File.Exists(file) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalMinutes < 2; }
+            catch (Exception) { return false; }
         }
 
         // ---------------------------------------------------------------- designs
