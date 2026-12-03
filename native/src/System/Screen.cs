@@ -213,7 +213,9 @@ namespace Mochi
             var flags = "--max-old-space-size=192" + (locale != null ? " --ms-user-locale=" + locale : "");
             return new List<string> { "--headless=new", "--remote-debugging-port=" + port, "--user-data-dir=" + profile,
                                       "--window-size=" + size + "," + size, "--hide-scrollbars", "--mute-audio", "--no-first-run",
-                                      "--disable-extensions", "--js-flags=" + flags, url };
+                                      "--disable-extensions", "--js-flags=" + flags,
+                                      // drawn on the CPU: GPU screenshots stall the graphics card the desktop (and mouse cursor) runs on
+                                      "--disable-gpu", url };
         }
 
         /// <param name="port">0 and profile null: a fresh instance independent of previous LCD pages</param>
@@ -406,6 +408,7 @@ namespace Mochi
         public volatile byte[] Latest;
         public volatile string Preview;        // base64 JPEG
         public volatile int Seq;
+        public const double MinFrameS = 1 / 12.0;
         public volatile bool Stop;
         public volatile string Error;
         public readonly List<int> CapMs = new List<int>();
@@ -484,6 +487,8 @@ namespace Mochi
                     if (!Running) break;
                     Latest = q; Preview = jpeg;
                     Seq++;
+                    var spare = MinFrameS - (Mono.Now - last);        // at most ~12 fps: smooth for the pet, light on CPU and USB
+                    if (spare > 0) Thread.Sleep((int)(spare * 1000));
                     var now = Mono.Now;
                     lock (CapMs)
                     {
@@ -525,7 +530,7 @@ namespace Mochi
         public static void Renderer()
         {
             var a = WebRenderer.EdgeArgs(@"C:\p", 0, 640, "en_AE", "http://x/");
-            Check.That(a[0] == "--headless=new" && a[1] == "--remote-debugging-port=0" && a.Contains("--window-size=640,640")
+            Check.That(a[0] == "--headless=new" && a[1] == "--remote-debugging-port=0" && a.Contains("--window-size=640,640") && a.Contains("--disable-gpu")
                        && a[8] == "--js-flags=--max-old-space-size=192 --ms-user-locale=en_AE" && a.Last() == "http://x/",
                        "Screen: hidden Edge started with the Python app's switches");
             Check.That(Py.CmdLine(new[] { "/trustlevel:0x20000", Py.CmdLine(new[] { "C:\\e dge.exe", "--js-flags=a b" }) })

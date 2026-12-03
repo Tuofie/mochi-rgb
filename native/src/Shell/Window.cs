@@ -187,6 +187,13 @@ namespace Mochi
             c.WindowCloseRequested += (o, a) => Close();          // "Quit Mochi RGB" in Settings closes the window too
         }
 
+        // A hidden page stops its drawing loops (document.hidden); minimized, nobody sees them anyway.
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (web != null && web.CoreWebView2 != null) web.Visible = WindowState != FormWindowState.Minimized;
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing && web != null) web.Dispose();

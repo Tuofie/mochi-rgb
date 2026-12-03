@@ -34,12 +34,20 @@ function pollFxStrips() {
   const missing = [...names].filter((n) => !FX[n]);
   if (missing.length) fetchFxStrips(missing, 48);
 }
+let thumbsAt = 0;
 function animate() {
   const t = (performance.now() - t0) / 1000;
   if ($("#lighting").classList.contains("active") && !document.hidden) {
     const fx = eqOf(s.effect);
     paint($("#preview"), fx, t, 80);
-    document.querySelectorAll(".effect canvas").forEach((cv) => paint(cv, eqOf(cv.dataset.fx), t, 24));
+    // 92 thumbnails at 60 fps cost 2 CPU cores: only those on screen, 15 times a second
+    if (t - thumbsAt >= 1 / 15) {
+      thumbsAt = t;
+      document.querySelectorAll(".effect canvas").forEach((cv) => {
+        const r = cv.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < innerHeight) paint(cv, eqOf(cv.dataset.fx), t, 24);
+      });
+    }
     const row = !FX[fx] && fxServer[fx];
     const mid = FX[fx] ? FX[fx](t, .5, lift(hex(s.color)), lift(hex(s.color2)), +s.speed * 1.6)
       : row ? lift(hex("#" + row[row.length >> 1])) : [255, 183, 197];
