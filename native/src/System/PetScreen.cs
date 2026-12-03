@@ -1029,7 +1029,9 @@ namespace Mochi
         }
 
         // ------------------------------------------------------------------------------- a frame
-        static readonly Geometry Round = new EllipseGeometry(new Point(S / 2.0, S / 2.0), S / 2.0, S / 2.0);
+        // Frozen: shared by every drawing thread (the screen restarts on a new thread after USB or network hiccups).
+        static readonly Geometry Round = Frozen(new EllipseGeometry(new Point(S / 2.0, S / 2.0), S / 2.0, S / 2.0));
+        static Geometry Frozen(Geometry g) { g.Freeze(); return g; }
 
         /// <summary>The screen at time t (seconds on Mono's clock), as B,G,R,A bytes.</summary>
         public byte[] Render(double t)
