@@ -73,7 +73,13 @@ namespace Mochi
 
         public void Send(string cmd, params object[] args)
         {
-            if (cmd == "screen") { var r = new ScreenRequest((string)args[0], args[1]); ScreenRequested = r; args = new object[] { r }; }
+            if (cmd == "screen")
+            {
+                var r = new ScreenRequest((string)args[0], args[1]); ScreenRequested = r; args = new object[] { r };
+                // Who changed the screen (it restarts the drawing): the first few callers, without line numbers.
+                App.Log("screen: requested via " + string.Join(" < ", new System.Diagnostics.StackTrace(1, false).GetFrames().Take(5)
+                        .Select(f => f.GetMethod()).Where(m => m != null).Select(m => m.DeclaringType.Name + "." + m.Name)));
+            }
             q.Add(Tuple.Create(cmd, args));
         }
 

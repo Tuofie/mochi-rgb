@@ -430,7 +430,12 @@ namespace Mochi
                 if (r.Str("action") == "take") kraken.Take(); else kraken.Release();
                 return null;
             });
-            Api.Post("/api/screen", r => Screen(r.Body));
+            Api.Post("/api/screen", r =>
+            {
+                App.Log(string.Format("screen: set by {0} ({1}): {2}", r.Context != null ? Convert.ToString(r.Context.Request.RemoteEndPoint) : "?",
+                                      r.Headers != null ? r.Headers["User-Agent"] : "?", Encoding.UTF8.GetString(r.Raw.Take(200).ToArray())));
+                return Screen(r.Body);
+            });
             Api.Post("/api/screen-brightness", r =>
             {
                 if (!r.Has("value")) throw new InvalidOperationException("'value'");
