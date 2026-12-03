@@ -144,6 +144,7 @@ namespace Mochi
                             inv["scan_at"] = Now();
                             lock (gate) { inventory = inv; inventoryError = false; }
                         }
+                        else lock (gate) lastScanAttempt = double.NegativeInfinity;   // the scan part hadn't started yet: try on the next tick
                     }
                     catch (Exception) { lock (gate) inventoryError = true; }     // keep the last known inventory
                 }

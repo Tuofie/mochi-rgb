@@ -42,12 +42,26 @@ namespace Mochi
                 {
                     Directory.CreateDirectory(Data);
                     var file = Path.Combine(Data, "service.log");
-                    if (File.Exists(file) && new FileInfo(file).Length > 2000000) File.Copy(file, file + ".1", true);
-                    if (File.Exists(file + ".1") && new FileInfo(file).Length > 2000000) File.WriteAllText(file, "");
+                    if (File.Exists(file) && new FileInfo(file).Length > 2000000) { File.Copy(file, file + ".1", true); File.WriteAllText(file, ""); }
                     File.AppendAllText(file, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + msg + Environment.NewLine);
                 }
-                catch (IOException) { }
+                catch (Exception) { }           // logging must never stop the app
             }
+        }
+
+        [SelfTest]
+        public static void LogAfterRotation()
+        {
+            var keep = Data;
+            Data = Path.Combine(Path.GetTempPath(), "mochi-logtest-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Data);
+                File.WriteAllText(Path.Combine(Data, "service.log.1"), "old");
+                Log("hello");
+                Check.That(File.Exists(Path.Combine(Data, "service.log")), "Log: writes even when only the rotated log exists");
+            }
+            finally { try { Directory.Delete(Data, true); } catch (Exception) { } Data = keep; }
         }
 
         /// <summary>Quit cleanly from any thread (tray, window, API).</summary>
@@ -105,6 +119,9 @@ namespace Mochi
                 SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
                 ui = SynchronizationContext.Current;
                 Store.Load();
+                Log("service starting (admin=" + new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
+                    .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator) + ") pid=" + System.Diagnostics.Process.GetCurrentProcess().Id
+                    + " version=" + Version + " port=" + Port + (NoLights ? " no-lights" : ""));
                 Log(string.Format("service starting (native) pid={0} version={1} root={2} port={3}",
                                   System.Diagnostics.Process.GetCurrentProcess().Id, Version, Here, Port));
                 var server = new Server(Port);

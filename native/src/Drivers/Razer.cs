@@ -135,6 +135,15 @@ namespace Mochi
                             dev = null;
                             break;
                         }
+                        // A known model on its own control channel that didn't answer the version query (the Basilisk V3
+                        // can stay quiet there): use it like the Python app did, with the usual transaction id.
+                        Model listed;
+                        if (dev != null && Models.TryGetValue(info.Pid, out listed) && (IsPreferred(info) || !group.Any(IsPreferred)))
+                        {
+                            App.Log(listed.Name + ": no answer to the version query; using it anyway");
+                            found.Add(new Razer(dev, 0x1F, listed, true));
+                            dev = null;
+                        }
                     }
                     catch (Exception e) { App.Log("Razer " + info.Pid.ToString("X4") + ": " + e.Message); }
                     finally { if (dev != null) dev.Dispose(); }

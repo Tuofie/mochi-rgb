@@ -266,23 +266,38 @@ namespace Mochi
         static List<Dictionary<string, object>> HealthChecks()
         {
             var list = new List<Dictionary<string, object>> { SettingsCheck() };
-            bool phoneReported = false;
-            foreach (var name in new[] { "kraken", "cooling", "phone", "wallpapers", "lighting", "audio", "hw" })
+            dynamic kraken = Services.Get("kraken"), cooling = Services.Get("cooling"), phone = Services.Get("phone"),
+                    walls = Services.Get("wallpapers"), lighting = Services.Get("lighting");
+            Action<string, Func<object>> add = (name, f) =>
             {
-                try
-                {
-                    if (!Svc.Has(name, "HealthChecks")) continue;
-                    list.AddRange(Svc.Rows(Svc.Call(name, "HealthChecks")));
-                    if (name == "phone") phoneReported = true;
-                }
+                try { var row = f() as Dictionary<string, object>; if (row != null) list.Add(row); }
                 catch (Exception e) { App.Log("diagnostics: " + name + ": " + e.Message); }
-            }
-            if (!phoneReported)
+            };
+            if (kraken != null)
             {
-                bool on = J.Bool(Store.Get("phone"));
-                list.Add(on ? Diagnostics.Check("phone", "Phone control", "warning", "Phone control is enabled, but its listener did not start.")
-                            : Diagnostics.Check("phone", "Phone control", "paused", "Phone control is off in Settings."));
+                add("screen", () => kraken.ScreenCheck());
+                if (cooling != null) add("cooling", () => kraken.CoolingCheck(cooling));
             }
+            add("phone", () => phone != null && phone.Listening ? Diagnostics.Check("phone", "Phone control", "ok", "The paired-phone listener is running.")
+                             : J.Bool(Store.Get("phone")) ? Diagnostics.Check("phone", "Phone control", "warning", "Phone control is enabled, but its listener did not start.")
+                             : Diagnostics.Check("phone", "Phone control", "paused", "Phone control is off in Settings."));
+            if (walls != null)
+                add("wallpaper", () =>
+                {
+                    if (walls.Running) return Diagnostics.Check("wallpaper", "Wallpaper library", "pending", "Indexing local wallpapers.");
+                    int count = walls.Count();
+                    return Diagnostics.Check("wallpaper", "Wallpaper library", count > 0 ? "ok" : "unavailable",
+                                             count > 0 ? count + " indexed pictures are available." : "No local pictures are indexed.");
+                });
+            if (kraken != null) add("kraken-firmware", () => kraken.FirmwareCheck());
+            add("memory", () =>
+            {
+                bool ramLit = lighting != null && ((IEnumerable<Light>)lighting.Devices).Any(d => d.Kind == "memory");
+                if (!ramLit && (J.Bool(Store.Get("ram_seen")) || CorsairRgbRam()))
+                    return Diagnostics.Check("memory", "RAM lights", "warning", "Your Corsair RGB RAM is installed, but its lights "
+                                             + "aren't answering. Shut the PC down fully (not Restart), then start it again.");
+                return kraken != null ? kraken.RamCheck() : null;
+            });
             var competitors = Rivals();
             list.Add(Diagnostics.Check("lighting-apps", "Other RGB apps", competitors.Count > 0 ? "warning" : "ok",
                 competitors.Count > 0 ? "Running: " + string.Join(", ", competitors) + ". They may also control lights."
@@ -290,11 +305,25 @@ namespace Mochi
             return list;
         }
 
+        /// <summary>Windows lists Corsair RGB DDR5 sticks (Vengeance RGB CMH / Dominator CMT, CMP) in the hardware scan.</summary>
+        static bool CorsairRgbRam()
+        {
+            dynamic scan = Services.Get("scan");
+            object last = scan == null ? null : scan.Last;
+            if (last is string) last = Store.Json.DeserializeObject((string)last);
+            object items;
+            if (last == null || !J.Obj(last).TryGetValue("items", out items)) return false;
+            return J.List(items).Select(J.Obj).Any(i => Convert.ToString(Get(i, "kind")) == "memory"
+                && Convert.ToString(Get(i, "brand")).Equals("corsair", StringComparison.OrdinalIgnoreCase)
+                && new[] { "CMH", "CMT", "CMP" }.Any(p => Convert.ToString(Get(i, "id")).ToUpperInvariant().StartsWith(p)));
+        }
+
+        static object Get(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) ? v : null; }
+
         static Dictionary<string, object> Discover()
         {
-            foreach (var name in new[] { "scan", "hw", "lighting" })
-                if (Svc.Has(name, "Scan", 1)) return J.Obj(Svc.Call(name, "Scan", false));
-            return null;            // nothing can scan yet: stays "waiting for the first scan"
+            // The scan part's Run(network): local only here; the Settings page asks for the network scan.
+            return Svc.Has("scan", "Run", 1) ? J.Obj(Svc.Call("scan", "Run", false)) : null;
         }
 
         // -------------------------------------------------------------------------------- background

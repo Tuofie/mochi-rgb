@@ -19,3 +19,5 @@ tools/vx_res/
 vendor/NVpower_wrapper.dll
 vendor/Nvidia.bin
 native/bin/
+
+native/bin-test*/
