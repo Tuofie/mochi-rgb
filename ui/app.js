@@ -619,8 +619,6 @@ function buildScreen() {
     toast(owned ? "Handing the Kraken back to NZXT CAM…" : "Closing NZXT CAM and taking over…");
     await api("/api/kraken", { action: owned ? "release" : "take" }); refresh();
   };
-  $("#gifs").innerHTML = Array.from({ length: state.gifs }, (_, i) => `<button data-i="${i}"><img loading="lazy" src="/api/gif?i=${i}" alt=""></button>`).join("");
-  $("#gifs").onclick = (e) => { const b = e.target.closest("button"); if (b) api("/api/screen", { gif: +b.dataset.i }).then(() => { toast("Showing your saved NZXT screen"); refresh(); }); };
   // Display Mode: picking one puts it on the cooler straight away, like NZXT CAM
   $("#modeSelect").onchange = (e) => { if (e.target.value) showMode(e.target.value); };
   $("#modeOpts").onclick = (e) => {
@@ -956,11 +954,15 @@ function syncWallpaper() {
   }
   for (const [id, m] of [["#wallPortrait", "portrait"], ["#wallLandscape", "landscape"]]) {
     const want = w.current[m] ? `/api/wallpaper-image?m=${m}&small=1&v=${encodeURIComponent(w.current[m])}` : "";
-    if ($(id).dataset.src !== want) { $(id).dataset.src = want; $(id).src = want; }
+    const img = $(id);
+    img.onerror = () => { img.dataset.missing = want ? "1" : ""; };   // the file was moved or deleted since Windows set it
+    img.onload = () => { img.dataset.missing = ""; };
+    if (img.dataset.src !== want) { img.dataset.src = want; img.dataset.missing = ""; img.src = want; }
     const card = document.querySelector(`#wallpaper .monitor[data-o="${m}"]`);
     if (card) {
       const badge = card.querySelector("[data-badge]");
-      badge.textContent = pins[m] ? "Your pick" : (s.match_wallpaper ? "Matches your color" : "");
+      badge.textContent = img.dataset.missing ? "Picture moved or deleted. Pick a new one"
+        : pins[m] ? "Your pick" : (s.match_wallpaper ? "Matches your color" : "");
       badge.hidden = !badge.textContent;
       card.querySelector("[data-auto]").hidden = !pins[m];
     }

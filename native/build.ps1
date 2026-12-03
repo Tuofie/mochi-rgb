@@ -13,7 +13,7 @@ $bin = Join-Path $here 'bin'
 if (!$Out) { $Out = Join-Path $bin 'MochiRGB.exe' }
 New-Item -ItemType Directory -Force (Split-Path -Parent $Out) | Out-Null
 $icon = Join-Path $root 'assets\mochi.ico'
-$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll',
+$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll', 'System.Web.dll',
         'System.Management.dll', 'System.Net.Http.dll', 'System.Xml.dll', 'System.Xml.Linq.dll', 'Microsoft.CSharp.dll',
         'WPF\PresentationCore.dll', 'WPF\WindowsBase.dll' | ForEach-Object { '/r:' + (Join-Path $fw $_) }
 $extra = Get-ChildItem (Join-Path $here 'lib') -Filter *.dll -ErrorAction SilentlyContinue | ForEach-Object { '/r:' + $_.FullName }

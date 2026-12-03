@@ -23,7 +23,7 @@ namespace Mochi
 {
     public static class App
     {
-        public const string Version = "3.0.1";
+        public const string Version = "3.0.2";
         public static int Port = 47900;
         public static string Here = AppDomain.CurrentDomain.BaseDirectory;
         public static string Data = Path.Combine(Here, "data");
@@ -247,7 +247,7 @@ namespace Mochi
                 var handler = Api.Find(req.HttpMethod, path);
                 if (handler == null && req.HttpMethod == "GET" && !path.StartsWith("/api/")) { StaticFile(ctx, path); return; }
                 if (handler == null) { SendJson(ctx, 404, new { error = "unknown endpoint " + path }); return; }
-                var r = new Request { Method = req.HttpMethod, Path = path, Query = req.QueryString, Headers = req.Headers, Context = ctx };
+                var r = new Request { Method = req.HttpMethod, Path = path, Query = QueryOf(req.RawUrl), Headers = req.Headers, Context = ctx };
                 if (req.HttpMethod == "POST")
                 {
                     if (req.ContentLength64 > 200 * 1024 * 1024) { SendJson(ctx, 413, new { error = "The request is too large" }); return; }
@@ -290,10 +290,24 @@ namespace Mochi
             Send(ctx, 200, Types.TryGetValue(Path.GetExtension(full), out type) ? type : "application/octet-stream",
                  File.ReadAllBytes(full), null);
         }
+
+        // HttpListener's QueryString decodes with the system code page, which garbles non-ASCII paths (an em dash, accents).
+        public static System.Collections.Specialized.NameValueCollection QueryOf(string rawUrl)
+        {
+            int q = rawUrl.IndexOf('?');
+            return System.Web.HttpUtility.ParseQueryString(q < 0 ? "" : rawUrl.Substring(q + 1), System.Text.Encoding.UTF8);
+        }
     }
 
     public static class CoreTests
     {
+        [SelfTest]
+        public static void QueryIsUtf8()
+        {
+            var q = Server.QueryOf("/api/wallpaper-thumb?p=" + Uri.EscapeDataString(@"C:\Pics — Ünï\a b.png") + "&x=1");
+            Check.That(q["p"] == @"C:\Pics — Ünï\a b.png" && q["x"] == "1" && Server.QueryOf("/api/x")["p"] == null, "Server: query values are UTF-8 (em dash paths)");
+        }
+
         [SelfTest]
         public static void Routes()
         {

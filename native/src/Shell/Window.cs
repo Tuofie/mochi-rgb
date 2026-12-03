@@ -113,6 +113,10 @@ namespace Mochi
             base.OnHandleCreated(e);
             int on = 1;
             try { DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch (Exception) { }      // dark title bar
+            // Windows 11: the title bar and border in the app's own colour, solid (no see-through backdrop).
+            int bgr = Background.R | Background.G << 8 | Background.B << 16, none = 1;
+            try { DwmSetWindowAttribute(Handle, 35, ref bgr, 4); DwmSetWindowAttribute(Handle, 34, ref bgr, 4); DwmSetWindowAttribute(Handle, 38, ref none, 4); }
+            catch (Exception) { }
         }
 
         void Ready(object sender, CoreWebView2InitializationCompletedEventArgs e)

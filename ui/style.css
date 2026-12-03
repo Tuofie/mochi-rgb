@@ -268,8 +268,6 @@ svg.ki { width: 15px; height: 15px; vertical-align: -2px; margin-right: 3px; fil
 /* ---- screen / cooling / wallpaper ---- */
 .lcdgrid { display: grid; grid-template-columns: 340px 1fr; gap: 16px; margin-bottom: 16px; }
 .lcdgrid > .card { margin-bottom: 0; }
-.savedscreens summary { cursor: pointer; list-style: revert; }
-.savedscreens summary h3 { display: inline; margin: 0; }
 .lcdlive { display: flex; flex-direction: column; align-items: center; }
 .lcd { position: relative; width: 280px; height: 280px; border-radius: 50%; overflow: hidden; background: #000;
   box-shadow: 0 0 0 10px #15161d, 0 0 0 12px rgba(255, 255, 255, .08), 0 0 60px -10px var(--glow); display: grid; place-items: center; }
@@ -590,3 +588,4 @@ nav button[hidden] { display: none; }
 .hsact input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 183, 197, .15); }
 .hsact input::placeholder { color: var(--mute); opacity: .8; }
 @media (max-width: 760px) { .hsrow { grid-template-columns: 1fr; gap: 8px; } .hshead { display: none; } }
+img[data-missing="1"] { visibility: hidden; }   /* the badge says the picture is gone */
