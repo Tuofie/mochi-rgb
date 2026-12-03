@@ -266,6 +266,9 @@ namespace Mochi
             if (!cancelled()) App.Log("screen page " + url + " didn't answer in " + limit + " s");
         }
 
+        /// <summary>Windows' ERROR_DEVICE_NOT_CONNECTED (1167): the USB device this handle was opened on is gone.</summary>
+        public static bool Gone(Exception e) { return e is IOException && (e.HResult & 0xFFFF) == 1167; }
+
         void Run()
         {
             Kraken k = null;
@@ -306,7 +309,7 @@ namespace Mochi
                 var kk = k; var ff = fc;
                 lights = new Thread(() => Lights(kk, ff)) { IsBackground = true, Name = "kraken lights" };
                 lights.Start();
-                int retries = 0;
+                int retries = 0, gone = 0;
                 var capMs = new List<int>();
                 double tWindow = Mono.Now;
                 byte[] nextRgbx = null;
@@ -457,6 +460,10 @@ namespace Mochi
                     {
                         Error = e.Message;
                         App.Log("kraken: " + Py.ErrorName(e) + ": " + e.Message);
+                        // The Kraken left USB (it re-enumerates now and then): this handle is dead for good. End the
+                        // thread so the 30 s watchdog (SystemModule) finds it again and re-applies screen, curves and lights.
+                        if (Gone(e) && ++gone >= 3) { App.Log("kraken: the device left USB; reconnecting"); break; }
+                        if (!Gone(e)) gone = 0;
                         if ((streaming || renderer != null) && Screen != null && Screen.Mode == "web" && retries < 5)
                         {
                             retries++;
@@ -597,6 +604,14 @@ namespace Mochi
 
     public static class KrakenWorkerTests
     {
+        [SelfTest]
+        public static void DeviceGone()
+        {
+            Check.That(KrakenWorker.Gone(new IOException("The device is not connected.", unchecked((int)0x8007048F)))
+                       && !KrakenWorker.Gone(new IOException("Kraken write failed for 2a04")) && !KrakenWorker.Gone(new InvalidOperationException("x")),
+                       "Kraken: a device that left USB ends the thread so the watchdog reconnects it");
+        }
+
         [SelfTest]
         public static void Adapters()
         {
