@@ -69,29 +69,58 @@ namespace Mochi
         }
     }
 
-    /// <summary>Text drawn glyph by glyph from a bundled font file (CSS letter-spacing and line-height: 1 boxes).</summary>
+    /// <summary>Text drawn glyph by glyph from a font (CSS letter-spacing, line-height boxes and tabular figures like the browser).</summary>
     public class FontFile
     {
         public readonly GlyphTypeface Face;
-        public FontFile(string path) { Face = new GlyphTypeface(new Uri(path)); }
+        readonly Dictionary<ushort, ushort> swap;      // glyph substitutions in use (tabular figures), or null
+        public FontFile(string path) : this(new GlyphTypeface(new Uri(path)), null) { }
+        FontFile(GlyphTypeface face, Dictionary<ushort, ushort> swap) { Face = face; this.swap = swap; }
+
+        /// <summary>An installed font (Segoe UI Variable Display's named weights are separate faces, as the browser picks them).</summary>
+        public static FontFile Installed(string family, FontWeight weight)
+        {
+            GlyphTypeface g;
+            if (!new Typeface(new FontFamily(family), FontStyles.Normal, weight, FontStretches.Normal).TryGetGlyphTypeface(out g))
+                throw new IOException("The font " + family + " isn't installed");
+            return new FontFile(g, null);
+        }
+
+        /// <summary>The same face with font-variant-numeric: tabular-nums (the font's own 'tnum' glyphs).</summary>
+        public FontFile Tabular() { return new FontFile(Face, Substitutions(Face, "tnum")); }
+
+        bool Glyph(char c, out ushort g)
+        {
+            if (!Face.CharacterToGlyphMap.TryGetValue(c, out g)) return false;
+            ushort alt; if (swap != null && swap.TryGetValue(g, out alt)) g = alt;
+            return true;
+        }
 
         public double Width(string s, double size, double spacing)
         {
             double w = 0;
-            foreach (char c in s) { ushort g; w += (Face.CharacterToGlyphMap.TryGetValue(c, out g) ? Face.AdvanceWidths[g] * size : size / 2) + spacing; }
+            foreach (char c in s) { ushort g; w += (Glyph(c, out g) ? Face.AdvanceWidths[g] * size : size / 2) + spacing; }
             return w;
         }
 
-        /// <summary>Baseline of a line-height: 1 box whose top is at top (half-leading, like the browser).</summary>
         // Like Chromium: the font's ascent and descent are rounded to whole pixels, half-leading floored, the baseline
         // snapped to a pixel (measured: this lands every reading on the browser's pixel rows).
-        double Asc(double size) { return Math.Round(Face.Baseline * size, MidpointRounding.AwayFromZero); }
-        double Desc(double size) { return Math.Round((Face.Height - Face.Baseline) * size, MidpointRounding.AwayFromZero); }
+        public double Asc(double size) { return Math.Round(Face.Baseline * size, MidpointRounding.AwayFromZero); }
+        public double Desc(double size) { return Math.Round((Face.Height - Face.Baseline) * size, MidpointRounding.AwayFromZero); }
+
+        /// <summary>Top of the glyph area (what the browser reports for a text range) in a line box at lineTop.</summary>
+        public double ContentTop(double lineTop, double lineHeight, double size) { return lineTop + Math.Floor((lineHeight - Asc(size) - Desc(size)) / 2); }
+
+        /// <summary>Baseline in a line box of lineHeight whose top is at lineTop.</summary>
+        public double LineBaseline(double lineTop, double lineHeight, double size) { return Math.Round(ContentTop(lineTop, lineHeight, size) + Asc(size), MidpointRounding.AwayFromZero); }
 
         /// <summary>Baseline of a line-height: 1 box whose top is at top.</summary>
-        public double Baseline(double top, double size) { return Math.Round(top + Math.Floor((size - Asc(size) - Desc(size)) / 2) + Asc(size), MidpointRounding.AwayFromZero); }
+        public double Baseline(double top, double size) { return LineBaseline(top, size, size); }
 
-        /// <summary>Baseline in a line-height: normal box (this font has no line gap).</summary>
+        /// <summary>Height of a line-height: normal box (these fonts have no line gap).</summary>
+        public double Normal(double size) { return Asc(size) + Desc(size); }
+
+        /// <summary>Baseline in a line-height: normal box.</summary>
         public double NormalBaseline(double top, double size) { return Math.Round(top + Asc(size), MidpointRounding.AwayFromZero); }
 
         public void Add(GeometryGroup into, string s, double size, double spacing, double left, double baseline)
@@ -100,16 +129,64 @@ namespace Mochi
             foreach (char c in s)
             {
                 ushort g;
-                if (!Face.CharacterToGlyphMap.TryGetValue(c, out g)) { x += size / 2 + spacing; continue; }
+                if (!Glyph(c, out g)) { x += size / 2 + spacing; continue; }
                 var geo = Face.GetGlyphOutline(g, size, size).Clone();
                 geo.Transform = new TranslateTransform(x, baseline);
                 into.Children.Add(geo);
                 x += Face.AdvanceWidths[g] * size + spacing;
             }
         }
+
+        /// <summary>A GSUB feature's single substitutions (lookup type 1, also inside extension lookups).</summary>
+        public static Dictionary<ushort, ushort> Substitutions(GlyphTypeface face, string feature)
+        {
+            var map = new Dictionary<ushort, ushort>();
+            byte[] b;
+            using (var s = face.GetFontStream()) { var ms = new MemoryStream(); s.CopyTo(ms); b = ms.ToArray(); }
+            Func<long, int> u16 = o => (b[o] << 8) | b[o + 1];
+            Func<long, long> u32 = o => ((long)b[o] << 24) | ((long)b[o + 1] << 16) | ((long)b[o + 2] << 8) | b[o + 3];
+            long gsub = -1;
+            for (int i = 0, n = u16(4); i < n; i++)
+                if (System.Text.Encoding.ASCII.GetString(b, 12 + 16 * i, 4) == "GSUB") gsub = u32(12 + 16 * i + 8);
+            if (gsub < 0) return map;
+            long features = gsub + u16(gsub + 6), lookups = gsub + u16(gsub + 8);
+            var wanted = new HashSet<int>();
+            for (int i = 0, n = u16(features); i < n; i++)
+            {
+                long rec = features + 2 + 6 * i;
+                if (System.Text.Encoding.ASCII.GetString(b, (int)rec, 4) != feature) continue;
+                long f = features + u16(rec + 4);
+                for (int k = 0, m = u16(f + 2); k < m; k++) wanted.Add(u16(f + 4 + 2 * k));
+            }
+            foreach (int li in wanted)
+            {
+                long lookup = lookups + u16(lookups + 2 + 2 * li);
+                int type = u16(lookup);
+                for (int s = 0, m = u16(lookup + 4); s < m; s++)
+                {
+                    long sub = lookup + u16(lookup + 6 + 2 * s);
+                    int t = type;
+                    if (t == 7) { t = u16(sub + 2); sub += u32(sub + 4); }
+                    if (t != 1) continue;
+                    int format = u16(sub);
+                    var covered = Coverage(b, sub + u16(sub + 2), u16);
+                    for (int c = 0; c < covered.Count; c++)
+                        map[(ushort)covered[c]] = format == 1 ? (ushort)((covered[c] + (short)u16(sub + 4)) & 0xFFFF) : (ushort)u16(sub + 6 + 2 * c);
+                }
+            }
+            return map;
+        }
+
+        static List<int> Coverage(byte[] b, long at, Func<long, int> u16)
+        {
+            var o = new List<int>();
+            if (u16(at) == 1) for (int i = 0, n = u16(at + 2); i < n; i++) o.Add(u16(at + 4 + 2 * i));
+            else for (int i = 0, n = u16(at + 2); i < n; i++) { long r = at + 4 + 6 * i; for (int g = u16(r); g <= u16(r + 2); g++) o.Add(g); }
+            return o;
+        }
     }
 
-    public sealed class PetScreen : IDisposable
+    public sealed class PetScreen : INativeScreen
     {
         public const int S = 640;
         const double Floor = 590, PetPx = 116, RoamA = 172, RoamB = 352, PetTop = Floor - PetPx;
@@ -196,7 +273,7 @@ namespace Mochi
         RenderTargetBitmap textLayer, baseLayer;
         readonly byte[] pixels = new byte[S * S * 4];
         readonly string photoArg; readonly int zoom, fx, fy;
-        string photoPath; List<BitmapSource> photoFrames; List<double> photoDelays; double photoTotal;
+        string photoPath; bool photoLoaded; ScreenPicture pic;
         Brush skin; Brush carPaint;
         readonly Dictionary<string, ImageSource> props = new Dictionary<string, ImageSource>();
         readonly Dictionary<string, double> propWidth = new Dictionary<string, double>();
@@ -248,107 +325,13 @@ namespace Mochi
         void LoadPhoto()
         {
             var path = PhotoFile();
-            if (path == photoPath && photoFrames != null) return;
-            photoPath = path; photoFrames = new List<BitmapSource>(); photoDelays = new List<double>(); photoTotal = 0;
-            if (path == null) return;
-            try
-            {
-                BitmapDecoder dec;
-                using (var fs = File.OpenRead(path)) dec = BitmapDecoder.Create(fs, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-                if (dec is GifBitmapDecoder && dec.Frames.Count > 1) ComposeGif(dec);
-                else { photoFrames.Add(Oriented(dec.Frames[0])); photoDelays.Add(1); }
-                photoTotal = photoDelays.Sum();
-                // Framed and scaled once: drawing the full-size picture every frame was most of the work.
-                if (photoFrames.Count <= 90) photoFrames = photoFrames.Select(Framed).ToList();
-                baseLayer = null;
-            }
-            catch (Exception e) { App.Log("screen: picture " + Path.GetFileName(path) + ": " + e.Message); photoFrames.Clear(); photoDelays.Clear(); }
+            if (path == photoPath && photoLoaded) return;
+            photoPath = path; photoLoaded = true;
+            pic = ScreenPicture.Load(path, zoom, fx, fy);
+            baseLayer = null;
         }
 
-        /// <summary>The browser turns photos the way the camera's EXIF note says.</summary>
-        static BitmapSource Oriented(BitmapFrame f)
-        {
-            int o = 1;
-            try { var md = f.Metadata as BitmapMetadata; var v = md != null ? md.GetQuery("/app1/ifd/{ushort=274}") : null; if (v != null) o = Convert.ToInt32(v); }
-            catch (Exception) { }
-            double angle = o == 3 ? 180 : o == 6 ? 90 : o == 8 ? 270 : 0;
-            if (angle == 0) { f.Freeze(); return f; }
-            var t = new TransformedBitmap(f, new RotateTransform(angle)); t.Freeze(); return t;
-        }
-
-        static T Meta<T>(BitmapFrame f, string q, T fallback)
-        {
-            try { var md = f.Metadata as BitmapMetadata; var v = md != null ? md.GetQuery(q) : null; return v != null ? (T)Convert.ChangeType(v, typeof(T)) : fallback; }
-            catch (Exception) { return fallback; }
-        }
-
-        /// <summary>Animated GIF frames composed like a browser does (offsets, disposal, 10 ms delays become 100 ms).</summary>
-        void ComposeGif(BitmapDecoder dec)
-        {
-            int w = Meta<int>(dec.Frames[0], "/logscrdesc/Width", dec.Frames[0].PixelWidth), h = Meta<int>(dec.Frames[0], "/logscrdesc/Height", dec.Frames[0].PixelHeight);
-            try { var md = dec.Metadata; if (md != null) { w = Convert.ToInt32(md.GetQuery("/logscrdesc/Width")); h = Convert.ToInt32(md.GetQuery("/logscrdesc/Height")); } } catch (Exception) { }
-            BitmapSource canvas = null;
-            foreach (var f in dec.Frames.Take(300))   // shortcut: longer GIFs stop at 300 frames, raise if someone needs more
-            {
-                int l = Meta<int>(f, "/imgdesc/Left", 0), top = Meta<int>(f, "/imgdesc/Top", 0), disposal = Meta<int>(f, "/grctlext/Disposal", 0);
-                double delay = Meta<int>(f, "/grctlext/Delay", 10) / 100.0;
-                var dv = new DrawingVisual();
-                using (var dc = dv.RenderOpen())
-                {
-                    dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
-                    if (canvas != null) dc.DrawImage(canvas, new Rect(0, 0, w, h));
-                    dc.DrawImage(f, new Rect(l, top, f.PixelWidth, f.PixelHeight));
-                }
-                var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-                rtb.Render(dv); rtb.Freeze();
-                photoFrames.Add(rtb); photoDelays.Add(delay <= .01 ? .1 : delay);
-                if (disposal == 2)
-                {
-                    var clear = new DrawingVisual();
-                    using (var dc = clear.RenderOpen())
-                    {
-                        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
-                        dc.PushClip(new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, w, h)), new RectangleGeometry(new Rect(l, top, f.PixelWidth, f.PixelHeight))));
-                        dc.DrawImage(rtb, new Rect(0, 0, w, h));
-                        dc.Pop();
-                    }
-                    var c2 = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); c2.Render(clear); c2.Freeze(); canvas = c2;
-                }
-                else if (disposal != 3) canvas = rtb;
-            }
-        }
-
-        BitmapSource Framed(BitmapSource img)
-        {
-            var dv = new DrawingVisual();
-            RenderOptions.SetBitmapScalingMode(dv, BitmapScalingMode.HighQuality);
-            using (var dc = dv.RenderOpen()) { dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, S, S)); DrawFramed(dc, img); }
-            var rtb = new RenderTargetBitmap(S, S, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(dv); rtb.Freeze();
-            return rtb;
-        }
-
-        void DrawFramed(DrawingContext dc, BitmapSource img)
-        {
-            if (img.PixelWidth == S && img.PixelHeight == S && img is RenderTargetBitmap) { dc.DrawImage(img, new Rect(0, 0, S, S)); return; }
-            double w = img.PixelWidth, h = img.PixelHeight, s = Math.Max(S / w, S / h), dw = w * s, dh = h * s;
-            double px = fx / 100.0, py = fy / 100.0;
-            dc.PushTransform(new ScaleTransform(zoom / 100.0, zoom / 100.0, S * px, S * py));
-            dc.DrawImage(img, new Rect((S - dw) * px, (S - dh) * py, dw, dh));
-            dc.Pop();
-        }
-
-        void DrawPhoto(DrawingContext dc, double t)
-        {
-            if (photoFrames == null || photoFrames.Count == 0) return;
-            var img = photoFrames[0];
-            if (photoFrames.Count > 1)
-            {
-                double at = (t - t0) % photoTotal;
-                for (int i = 0; i < photoDelays.Count; i++) { if (at < photoDelays[i]) { img = photoFrames[i]; break; } at -= photoDelays[i]; }
-            }
-            DrawFramed(dc, img);
-        }
+        void DrawPhoto(DrawingContext dc, double t) { if (pic != null) pic.Draw(dc, t - t0); }
 
         // ------------------------------------------------------------------------- readings + logo
         static readonly double[][] Layout = { new double[] { 208, 195, 233, 37, 6 }, new double[] { 502, 218, 74, 24, 2 }, new double[] { 502, 360, 74, 24, 2 } };
@@ -1038,7 +1021,7 @@ namespace Mochi
         {
             if (t0 == 0) { t0 = t; wakeAt = t; nextState = t; nextLive = t + 1; }
             T = t;
-            if (t >= nextState) { ReadShared(); if (photoFrames == null) LoadPhoto(); nextState = t + 4; }
+            if (t >= nextState) { ReadShared(); if (!photoLoaded) LoadPhoto(); nextState = t + 4; }
             for (int guard = 0; guard < 20 && t >= wakeAt; guard++) { life.MoveNext(); wakeAt = t + life.Current; }
             if (readingsDirty) BuildTextLayer();
             if (t >= nextLive) { WriteLive(); nextLive = t + 1; }
@@ -1049,7 +1032,7 @@ namespace Mochi
             {
                 dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, S, S));
                 dc.PushClip(Round);
-                if (photoFrames != null && photoFrames.Count > 1) { DrawPhoto(dc, t); dc.DrawImage(textLayer, new Rect(0, 0, S, S)); }
+                if (pic != null && pic.Animated) { DrawPhoto(dc, t); dc.DrawImage(textLayer, new Rect(0, 0, S, S)); }
                 else
                 {
                     if (baseLayer == null)

@@ -349,7 +349,7 @@ namespace Mochi
                             if (req.Mode == "web")
                             {
                                 var url = (string)req.Value;
-                                if (!PetScreen.Handles(url))      // drawn by Mochi itself: no page to wait for
+                                if (!DesignScreen.Native(url))      // drawn by Mochi itself: no page to wait for
                                     WaitForPage(url, () => StopFlag || !ReferenceEquals(req, ScreenRequested));
                                 if (StopFlag || !ReferenceEquals(req, ScreenRequested)) continue;
                                 if (q565)
@@ -405,7 +405,7 @@ namespace Mochi
                                 catch (IOException e)
                                 {
                                     // Mochi's own screens need Q565 (every Kraken Elite V2 takes it): never fall back to a browser.
-                                    if (q565Frames == 0 && !PetScreen.Handles((string)Screen.Value))
+                                    if (q565Frames == 0 && !DesignScreen.Native((string)Screen.Value))
                                     {
                                         App.Log("screen: Q565 streaming refused (" + e.Message + "); using the slower image mode");
                                         stopCapture();

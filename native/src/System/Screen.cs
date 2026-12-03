@@ -441,14 +441,14 @@ namespace Mochi
 
         void RunNative()
         {
-            PetScreen pet = null;
+            INativeScreen pet = null;
             try
             {
                 // Windows runs a windowless app's threads as EcoQoS (efficiency cores on hybrid CPUs): ~3x slower
                 // drawing here, so this one thread opts out (ThreadPowerThrottling, execution speed not throttled).
                 var pt = new PowerThrottling { Version = 1, ControlMask = 1, StateMask = 0 };
                 SetThreadInformation(GetCurrentThread(), 3, ref pt, Marshal.SizeOf(pt));
-                pet = new PetScreen(Url);
+                pet = DesignScreen.Create(Url);
                 Dictionary<string, object> data = null;
                 new Thread(() =>
                 {
@@ -466,7 +466,7 @@ namespace Mochi
                     double now = Mono.Now;
                     var px = pet.Render(now);
                     double drawn = Mono.Now;
-                    Latest = Q565.Encode(px, PetScreen.S, PetScreen.S);
+                    Latest = Q565.Encode(px, DesignScreen.S, DesignScreen.S);
                     drawS += drawn - now; encodeS += Mono.Now - drawn;
                     if (now >= nextPreview) { Preview = pet.Jpeg(); nextPreview = now + .5; }
                     Seq++;
@@ -535,7 +535,7 @@ namespace Mochi
 
         void Run()
         {
-            if (PetScreen.Handles(Url)) { RunNative(); return; }
+            if (DesignScreen.Native(Url)) { RunNative(); return; }
             WebRenderer r = null;
             try
             {
