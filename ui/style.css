@@ -588,6 +588,25 @@ nav button[hidden] { display: none; }
 .hsact input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 183, 197, .15); }
 .hsact input::placeholder { color: var(--mute); opacity: .8; }
 @media (max-width: 760px) { .hsrow { grid-template-columns: 1fr; gap: 8px; } .hshead { display: none; } }
+/* Mouse settings (app.js mouseRow): one row each, a hairline between them */
+.msettings { display: grid; }
+.msettings > * { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.msettings > :last-child { border-bottom: 0; }
+.msettings .toggle small, .mrange small, .mchoice small { display: block; }
+.mrange > span, .minfo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.mrange output { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.mchoice { display: grid; grid-template-columns: 1fr minmax(140px, 220px); gap: 6px 14px; align-items: center; }
+.mchoice small { grid-column: 1 / -1; }
+.minfo span { color: var(--mute); }
+.mhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.mstage { display: grid; grid-template-columns: 110px repeat(2, minmax(90px, 140px)) auto; gap: 10px; align-items: center; padding: 4px 0; }
+.mstage.mcols { padding: 0; }
+.mpick { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.mpick input { accent-color: var(--accent); }
+.mstage input[type=number] { background: rgba(0, 0, 0, .35); color: var(--text); border: 1px solid var(--line2); border-radius: 10px;
+  padding: 7px 10px; font: inherit; font-variant-numeric: tabular-nums; }
+.mstage input[type=number]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 183, 197, .15); }
+.mstages .row { margin-top: 10px; align-items: center; flex-wrap: wrap; }
 /* the Mochi window's own title bar (only in the window, see app.js) */
 #winbar { display: none; position: fixed; top: 0; left: 250px; right: 0; height: 32px; z-index: 5; justify-content: flex-end; }
 html.inapp #winbar { display: flex; }

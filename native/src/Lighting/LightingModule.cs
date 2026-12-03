@@ -453,6 +453,16 @@ namespace Mochi
             Check.That(e.IsDark(s) && e.RenderDevice(strip, s, spans, 0).Frame.All(c => c.Equals(new Rgb(0, 0, 0))), "Engine: lights dark while the PC sleeps");
             e.SystemEvent("resume");
             Check.That(!e.IsDark(s), "Engine: lights back on wake");
+            // locked (when chosen): dimmed, not off; back to full on unlock
+            s["lock_lights_off"] = true; Store.Set("lock_lights_off", true);
+            Func<Rgb, int> sum = c => c.R + c.G + c.B;
+            var full = e.RenderDevice(strip, s, spans, 0).Frame[0];
+            e.SystemEvent("lock");
+            var dimmed = e.RenderDevice(strip, s, spans, 0).Frame[0];
+            Check.That(!e.IsDark(s) && LightingEngine.DimScale < 1 && sum(dimmed) > 0 && sum(dimmed) * 3 < sum(full), "Engine: locked dims the lights instead of turning them off");
+            e.SystemEvent("unlock");
+            Check.That(!e.IsDark(s) && LightingEngine.DimScale == 1 && e.RenderDevice(strip, s, spans, 0).Frame[0].Equals(full), "Engine: unlocked is full brightness again");
+            s.Remove("lock_lights_off"); Store.Remove("lock_lights_off");
             // identify flashes only that zone
             e.Devices.Add(strip);
             e.Identify("Strip", "B");

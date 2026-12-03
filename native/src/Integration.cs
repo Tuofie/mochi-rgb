@@ -92,7 +92,7 @@ namespace Mochi
                 foreach (var dev in devices)
                 {
                     Dictionary<string, object> b;
-                    try { b = J.Obj(Store.Json.ConvertToType<Dictionary<string, object>>(Store.Json.Serialize((object)hw.Battery(dev)))); }
+                    try { b = J.Obj(Store.Json.Deserialize<Dictionary<string, object>>(Store.Json.Serialize((object)hw.Battery(dev)))); }
                     catch (Exception) { continue; }
                     if (!b.ContainsKey("percent")) continue;
                     b["t"] = (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;

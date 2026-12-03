@@ -133,9 +133,19 @@
     <p class="note">The cooler runs its pump at 100% at 60 °C whatever is chosen. GPU fans go back to Auto when Mochi RGB quits.</p>
   </section>
 
-  <!-- MOUSE (only when the service has Hypershift) -->
+  <!-- MOUSE (only when the service has /api/mouse or Hypershift) -->
   <section id="mouse" class="page" aria-labelledby="mouseHeading">
-    <header><h1 id="mouseHeading">Mouse</h1><p>Hypershift: hold one mouse button and your other buttons do something else. Works with any mouse, no maker's app needed.</p></header>
+    <header><h1 id="mouseHeading">Mouse</h1><p>Sensitivity, polling rate, the wheel, the pointer and what each button does. No maker's app needed.</p></header>
+    <div class="card glass" id="mouseHwCard" hidden>
+      <h3 id="mouseHwTitle">Mouse</h3>
+      <p class="note">Saved inside the mouse, and put back by Mochi RGB if it ever reconnects.</p>
+      <div id="mouseHw" class="msettings"></div>
+    </div>
+    <div class="card glass">
+      <h3>Pointer</h3>
+      <p class="note">Windows' own mouse settings: they work for any mouse.</p>
+      <div id="mouseWin" class="msettings"></div>
+    </div>
     <div class="card glass settings">
       <label class="toggle big"><input type="checkbox" id="hsOn"><span></span>
         <div><b>Hypershift</b><small>Off: every mouse button works exactly as usual.</small></div></label>
@@ -246,9 +256,9 @@
         <label class="toggle big"><input type="checkbox" data-set="sleep_lights_off"><span></span>
           <div><b>Lights off while the PC sleeps</b><small>They come back by themselves when it wakes.</small></div></label>
         <label class="toggle big"><input type="checkbox" data-set="display_lights_off"><span></span>
-          <div><b>Lights off while the screens are off</b><small>When Windows turns the screens off after you've been away.</small></div></label>
+          <div><b>Dim lights while the screens are off</b><small>When Windows turns the screens off after you've been away, the lights (and your desk lamps) dim down.</small></div></label>
         <label class="toggle big"><input type="checkbox" data-set="lock_lights_off"><span></span>
-          <div><b>Lights off while the PC is locked</b><small>Win + L turns them off. Signing back in turns them on.</small></div></label>
+          <div><b>Dim lights while the PC is locked</b><small>Win + L dims them. Signing back in brings them back.</small></div></label>
         <label class="toggle big"><input type="checkbox" data-set="battery_alerts"><span></span>
           <div><b>Battery alerts</b><small>A Windows notice when a wireless device drops to 20%, 10% and 5%.</small></div></label>
       </div>

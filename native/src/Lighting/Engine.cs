@@ -181,7 +181,7 @@ namespace Mochi
                 C1 = Rgb.Parse(Convert.ToString(get("color") ?? Get(s, "color"))),
                 C2 = Rgb.Parse(Convert.ToString(get("color2") ?? Get(s, "color2"))),
                 Speed = J.Num(get("speed") ?? Get(s, "speed"), 1.0),
-                Bright = (int)J.Num(bright),
+                Bright = (int)Math.Round(J.Num(bright) * DimScale),
             };
         }
 
@@ -254,14 +254,23 @@ namespace Mochi
             return spans;
         }
 
+        // Screens off and locked only dim the lights (the PC is still on, someone may be nearby); sleep turns them off.
+        static readonly HashSet<string> DimReasons = new HashSet<string> { "display", "lock" };
+        public const double DimLevel = 0.15;
+        /// <summary>Every brightness is multiplied by this (Look): DimLevel while dimmed, else 1.</summary>
+        public static volatile string DimNow = "";
+        public static double DimScale { get { return DimNow == "" ? 1 : DimLevel; } }
+
+        /// <summary>True when the lights must be off (sleep); dimmed reasons only set DimScale.</summary>
         public bool IsDark(Dictionary<string, object> s)
         {
             lock (Gate)
             {
-                // switched off in Settings meanwhile: that reason no longer keeps the lights dark
+                // switched off in Settings meanwhile: that reason no longer dims the lights
                 if (!J.Bool(Get(s, "display_lights_off"))) dark.Remove("display");
                 if (!J.Bool(Get(s, "lock_lights_off"))) dark.Remove("lock");
-                return dark.Count > 0;
+                DimNow = string.Join(",", dark.Where(DimReasons.Contains).OrderBy(x => x));
+                return dark.Any(r => !DimReasons.Contains(r));
             }
         }
 
@@ -769,7 +778,9 @@ namespace Mochi
                     if (back == "sleep") dark.Remove("display");       // after sleep USB devices may have been reset
                 }
                 Version++;
-                App.Log("system: " + ev + " -> lights " + (dark.Count > 0 ? "dark (" + string.Join(", ", dark.OrderBy(x => x)) + ")" : "on"));
+                IsDark(s);
+                RoomLights.Follow(DimNow != "");
+                App.Log("system: " + ev + " -> lights " + (dark.Count > 0 ? "dark/dim (" + string.Join(", ", dark.OrderBy(x => x)) + ")" : "on"));
             }
         }
 

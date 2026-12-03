@@ -648,8 +648,8 @@ namespace Mochi
             Line(items);
             var rest = Sub(items, "When the PC rests");
             var st = J.Obj(Get(q, "settings"));
-            foreach (var row in new[] { new[] { "Lights off while the PC sleeps", "sleep_lights_off" }, new[] { "Lights off while the screens are off", "display_lights_off" },
-                                        new[] { "Lights off while the PC is locked", "lock_lights_off" } })
+            foreach (var row in new[] { new[] { "Lights off while the PC sleeps", "sleep_lights_off" }, new[] { "Dim lights while the screens are off", "display_lights_off" },
+                                        new[] { "Dim lights while the PC is locked", "lock_lights_off" } })
             {
                 var key = row[1];
                 bool on = J.Bool(Get(st, key));

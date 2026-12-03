@@ -1359,6 +1359,7 @@ document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
   if (b.dataset.page === "devices") renderDetail();
   if (b.dataset.page === "diagnostics") pollDiagnostics();
   if (b.dataset.page === "sound") pollSound();
+  if (b.dataset.page === "mouse" && mouseData) loadMouse();
 }));
 
 // Mouse: Hypershift (hold one button, the others switch to a second set of actions). Only shown when the service has
@@ -1443,6 +1444,97 @@ function buildHypershift() {
     $("#navMouse").hidden = false;
   } catch (e) { /* no Hypershift in this service */ }
 })();
+
+// Mouse settings: the mouse's own (GET /api/mouse .hardware: DPI stages, polling rate, wheel) and Windows' pointer
+// (.windows). Each setting arrives as {id, type, label, value, ...} and gets one control.
+let mouseData = null, mouseSaving = Promise.resolve();
+function mouseSetting(id) { return [...(mouseData.hardware || []), ...mouseData.windows].find((s) => s.id === id); }
+function mouseSet(id, value, msg) {
+  mouseSaving = mouseSaving.then(async () => {              // one at a time: answers keep their order
+    try { await api("/api/mouse", { id, value }); toast(msg || "Saved"); } catch (e) { /* api() showed why */ }
+    await loadMouse();
+  });
+}
+function mouseRow(s) {
+  const id = esc(s.id), note = s.note ? `<small class="note">${esc(s.note)}</small>` : "";
+  if (s.type === "toggle") return `<label class="toggle"><input type="checkbox" data-mid="${id}"${s.value ? " checked" : ""}><span></span><div><b>${esc(s.label)}</b>${note}</div></label>`;
+  if (s.type === "range") return `<label class="mrange"><span><b>${esc(s.label)}</b><output>${s.value}</output></span>
+    <input type="range" data-mid="${id}" min="${s.min}" max="${s.max}" step="${s.step || 1}" value="${s.value}">${note}</label>`;
+  if (s.type === "choice") return `<label class="mchoice"><b>${esc(s.label)}</b><select data-mid="${id}">${s.choices.map(([v, n]) =>
+    `<option value="${esc(String(v))}"${v === s.value ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>${note}</label>`;
+  if (s.type === "info") return `<div class="minfo"><b>${esc(s.label)}</b><span>${esc(String(s.value))}</span></div>`;
+  if (s.type === "stages") return mouseStages(s);
+  return "";
+}
+function mouseStages(s) {
+  const v = s.value, split = v.split ?? v.stages.some(([x, y]) => x !== y);
+  const num = (k, i, val) => `<input type="number" data-s${k}="${i}" min="${s.min}" max="${s.max}" step="${s.step}" value="${val}" aria-label="Stage ${i + 1} ${k === "x" ? (split ? "sideways " : "") : "up/down "}DPI">`;
+  const rows = v.stages.map(([x, y], i) => `<div class="mstage">
+      <label class="mpick"><input type="radio" name="dpiActive" value="${i + 1}"${i + 1 === v.active ? " checked" : ""}><span>Stage ${i + 1}</span></label>
+      ${num("x", i, x)}${split ? num("y", i, y) : ""}
+      ${v.stages.length > 1 ? `<button type="button" class="ghost small" data-sdel="${i}">Remove</button>` : ""}</div>`).join("");
+  return `<div class="mstages" data-stages>
+    <div class="mhead"><b>${esc(s.label)}</b><span class="note">Right now: ${v.now ? v.now[0] + (v.now[1] !== v.now[0] ? " × " + v.now[1] : "") : "?"} DPI</span></div>
+    ${split ? '<div class="mstage mcols"><span></span><small class="note">Sideways</small><small class="note">Up / down</small></div>' : ""}
+    ${rows}
+    <div class="row tight">
+      ${v.stages.length < s.max_stages ? '<button type="button" class="ghost small" data-sadd>Add stage</button>' : ""}
+      <label class="toggle"><input type="checkbox" data-ssplit${split ? " checked" : ""}><span></span><div><b>Separate sideways and up/down DPI</b></div></label>
+      <button type="button" class="primary small" data-ssave>Save DPI</button></div>
+    <small class="note">${esc(s.note || "")} ${s.min}–${s.max} DPI, in steps of ${s.step}.</small></div>`;
+}
+function readStages(box) {      // what's typed now, so adding / removing a stage keeps unsaved numbers
+  const s = mouseSetting("stages"), split = box.querySelector("[data-ssplit]").checked;
+  const stages = [...box.querySelectorAll("[data-sx]")].map((x, i) => {
+    const y = box.querySelector(`[data-sy="${i}"]`);
+    return [Number(x.value), split && y ? Number(y.value) : Number(x.value)];
+  });
+  const active = Number((box.querySelector('input[name="dpiActive"]:checked') || {}).value || 1);
+  return { ...s.value, stages, active: Math.min(active, stages.length), split };
+}
+function renderMouse() {
+  const m = mouseData;
+  $("#mouseHwCard").hidden = !m.device;
+  if (m.device) {
+    $("#mouseHwTitle").textContent = m.device;
+    $("#mouseHw").innerHTML = m.hardware ? m.hardware.map(mouseRow).join("")
+      : `<p class="note">${esc(m.hardware_error || "The mouse didn't answer.")}</p>`;
+  }
+  $("#mouseWin").innerHTML = m.windows.map(mouseRow).join("");
+}
+async function loadMouse() {
+  try {
+    const r = await fetch("/api/mouse");
+    if (!r.ok) return false;
+    mouseData = await r.json(); renderMouse(); return true;
+  } catch (e) { return false; }
+}
+for (const box of [$("#mouseHw"), $("#mouseWin")]) {
+  box.addEventListener("input", (e) => {
+    if (e.target.type === "range") e.target.closest("label").querySelector("output").textContent = e.target.value;
+  });
+  box.addEventListener("change", (e) => {
+    const t = e.target, id = t.dataset.mid;
+    if (id) {
+      const s = mouseSetting(id), v = t.type === "checkbox" ? t.checked : Number(t.value);
+      const shown = t.type === "checkbox" ? (v ? "on" : "off") : t.tagName === "SELECT" ? t.selectedOptions[0].text : v;
+      return mouseSet(id, v, `${s.label}: ${shown}`);
+    }
+    const st = t.closest("[data-stages]"); if (!st) return;
+    const d = readStages(st);
+    if (t.name === "dpiActive") return mouseSet("stages", { active: d.active, stages: d.stages }, `Stage ${d.active}: ${d.stages[d.active - 1][0]} DPI`);
+    if (t.matches("[data-ssplit]")) { const s = mouseSetting("stages"); s.value = d; st.outerHTML = mouseStages(s); }
+  });
+  box.addEventListener("click", (e) => {
+    const st = e.target.closest("[data-stages]"); if (!st || !e.target.closest("button")) return;
+    const s = mouseSetting("stages"), d = readStages(st);
+    if (e.target.matches("[data-ssave]")) return mouseSet("stages", { active: d.active, stages: d.stages }, "DPI saved to the mouse");
+    if (e.target.matches("[data-sadd]")) d.stages.push(d.stages[d.stages.length - 1].map((n) => Math.min(s.max, n * 2)));
+    if (e.target.dataset.sdel !== undefined) { d.stages.splice(Number(e.target.dataset.sdel), 1); d.active = Math.min(d.active, d.stages.length); }
+    s.value = d; st.outerHTML = mouseStages(s);
+  });
+}
+loadMouse().then((ok) => { if (ok) $("#navMouse").hidden = false; });
 
 // Sound: every Windows output and mic, refreshed while the page is open (new devices appear by themselves).
 let soundBusy = false, soundHeld = 0, soundStyles = [], hearStyles = [], voiceInstalled = false;
