@@ -23,7 +23,7 @@ namespace Mochi
 {
     public static class App
     {
-        public const string Version = "3.0.2";
+        public const string Version = "3.0.3";
         public static int Port = 47900;
         public static string Here = AppDomain.CurrentDomain.BaseDirectory;
         public static string Data = Path.Combine(Here, "data");
