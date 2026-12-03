@@ -588,4 +588,12 @@ nav button[hidden] { display: none; }
 .hsact input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 183, 197, .15); }
 .hsact input::placeholder { color: var(--mute); opacity: .8; }
 @media (max-width: 760px) { .hsrow { grid-template-columns: 1fr; gap: 8px; } .hshead { display: none; } }
+/* the Mochi window's own title bar (only in the window, see app.js) */
+#winbar { display: none; position: fixed; top: 0; left: 250px; right: 0; height: 32px; z-index: 5; justify-content: flex-end; }
+html.inapp #winbar { display: flex; }
+html.inapp main { top: 32px; }
+#winbar button { width: 46px; border: 0; background: transparent; color: var(--mute); display: grid; place-items: center; }
+#winbar button:hover { background: rgba(255, 255, 255, .1); color: var(--text); }
+#winbar button.x:hover { background: #c42b1c; color: #fff; }
+#winbar svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
 img[data-missing="1"] { visibility: hidden; }   /* the badge says the picture is gone */

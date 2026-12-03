@@ -4,6 +4,14 @@ const PASTELS = ["#FFB7C5", "#FFCBA4", "#FFF1A8", "#B5EAD7", "#A7D8F0", "#C9B6E4
                  "#FF4D6D", "#FF9F1C", "#2EC4B6", "#3A86FF", "#8338EC", "#FFFFFF"];
 let state = null, s = {}, t0 = performance.now();
 
+// In the Mochi window (not a browser or the phone): the page is the title bar too.
+if (window.chrome && chrome.webview) {
+  document.documentElement.classList.add("inapp");
+  const bar = $("#winbar");
+  bar.addEventListener("mousedown", (e) => { if (e.button === 0 && e.target === bar) chrome.webview.postMessage("drag"); });
+  bar.querySelectorAll("button").forEach((b) => { b.onclick = () => chrome.webview.postMessage(b.dataset.win); });
+}
+
 async function api(path, body) {
   const r = await fetch(path, { method: body === undefined ? "GET" : "POST",
     headers: { "Content-Type": "application/json", "X-Mochi": "1" },

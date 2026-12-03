@@ -19,6 +19,10 @@ namespace Mochi
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
+        [DllImport("user32.dll")] static extern bool ReleaseCapture();
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        int lastDrag;
 
         static MainWindow current;
         public static readonly Color Background = Color.FromArgb(13, 13, 20);
@@ -117,6 +121,41 @@ namespace Mochi
             int bgr = Background.R | Background.G << 8 | Background.B << 16, none = 1;
             try { DwmSetWindowAttribute(Handle, 35, ref bgr, 4); DwmSetWindowAttribute(Handle, 34, ref bgr, 4); DwmSetWindowAttribute(Handle, 38, ref none, 4); }
             catch (Exception) { }
+            SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0027);   // NOMOVE|NOSIZE|NOZORDER|FRAMECHANGED: re-run WM_NCCALCSIZE
+        }
+
+        // No Windows title bar: the page runs to the top and draws its own bar (#winbar). The side and bottom frame
+        // stay, so resizing, snapping and the shadow still work. shortcut: no resize from the top edge.
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x83 && m.WParam != IntPtr.Zero)          // WM_NCCALCSIZE: the first RECT is the new client area
+            {
+                int top = Marshal.ReadInt32(m.LParam, 4), left = Marshal.ReadInt32(m.LParam, 0);
+                base.WndProc(ref m);
+                // Maximized windows hang over the screen edge by the frame width; keep that much off the top too.
+                int inset = WindowState == FormWindowState.Maximized ? Marshal.ReadInt32(m.LParam, 0) - left : 0;
+                Marshal.WriteInt32(m.LParam, 4, top + inset);
+                m.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        void ToggleMax() { WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; }
+
+        /// <summary>The page's own title bar: "drag", "min", "max", "close".</summary>
+        void WinBar(string m)
+        {
+            if (m == "min") WindowState = FormWindowState.Minimized;
+            else if (m == "max") ToggleMax();
+            else if (m == "close") Close();
+            else if (m == "drag")
+            {
+                if (unchecked(Environment.TickCount - lastDrag) < SystemInformation.DoubleClickTime) { lastDrag = 0; ToggleMax(); return; }
+                lastDrag = Environment.TickCount;
+                ReleaseCapture();
+                SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero);   // WM_NCLBUTTONDOWN on HTCAPTION: Windows moves (and snaps) the window
+            }
         }
 
         void Ready(object sender, CoreWebView2InitializationCompletedEventArgs e)
@@ -139,6 +178,11 @@ namespace Mochi
             {
                 if (a.IsSuccess) { web.Visible = true; status.Visible = false; }
                 else status.Text = "Mochi RGB's desktop page did not load (" + a.WebErrorStatus + ").\nRun Check Mochi RGB Startup for details.";
+            };
+            c.WebMessageReceived += (o, a) =>
+            {
+                if (!Inside(a.Source)) return;
+                try { WinBar(a.TryGetWebMessageAsString()); } catch (Exception) { }
             };
             c.WindowCloseRequested += (o, a) => Close();          // "Quit Mochi RGB" in Settings closes the window too
         }
